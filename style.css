@@ -1,0 +1,88 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #1d2a2c;
+  color: #f1ead9;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+
+main {
+  /* 화면 높이에 맵 전체가 들어오도록 폭을 제한한다 */
+  width: min(100vw - 24px, 1400px, (100vh - 300px) * 1.7);
+  min-width: 300px;
+  margin: auto 0;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 0;
+}
+
+header p { margin: 0; color: #b9c2b4; }
+
+header strong {
+  margin-left: 4px;
+  color: #f1ead9;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls { display: flex; gap: 8px; margin-left: auto; }
+
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #56696a;
+  border-radius: 6px;
+  background: #2b3c3e;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) { background: #384d4f; }
+button:focus-visible { outline: 3px solid #f3c35b; outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: default; }
+
+#start { min-width: 172px; font-variant-numeric: tabular-nums; }
+
+.primary { border-color: #f3c35b; background: #f3c35b; color: #2a2210; font-weight: 700; }
+.primary:hover:not(:disabled) { background: #ffd67a; }
+
+#board { display: block; width: 100%; }
+#board.placing { cursor: pointer; }
+
+footer {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #141d1e;
+}
+
+footer p { margin: 0; color: #b9c2b4; }
+
+#roster { display: flex; gap: 8px; }
+
+.card {
+  display: grid;
+  justify-items: center;
+  width: 84px;
+  padding: 4px 4px 8px;
+}
+
+.card small { color: #f3c35b; }
+.card canvas { width: 64px; height: 64px; }
+.card[aria-pressed="true"] { border-color: #f3c35b; background: #4a4630; box-shadow: 0 0 0 1px #f3c35b; }

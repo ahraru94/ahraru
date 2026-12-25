@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>디펜스 게임</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p>웨이브 <strong id="wave">1</strong></p>
+      <p>남은 적 <strong id="remaining">0</strong></p>
+      <p>코인 <strong id="coins">0</strong></p>
+      <p>성 체력 <strong id="castle-hp"></strong></p>
+      <div class="controls">
+        <button id="speed" type="button">1배속</button>
+        <button id="pause" type="button" disabled>일시정지</button>
+        <button id="start" type="button" class="primary">1웨이브 시작</button>
+      </div>
+    </header>
+    <canvas id="board" role="img" aria-label="격자 맵. 적이 왼쪽 출현 지점에서 오른쪽 성으로 이동합니다."></canvas>
+  </main>
+  <footer>
+    <div id="roster" role="group" aria-label="캐릭터 선택"></div>
+    <p id="hint" role="status"></p>
+  </footer>
+  <script src="stage.js"></script>
+  <script src="characters.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
