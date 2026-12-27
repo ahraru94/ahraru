@@ -1,5 +1,19 @@
 // 적 도트 그림. 좌표는 발 가운데 (22, 39)를 기준으로 잡는다. 종류와 색은 enemies.js에서 고른다.
 
+// 손에서 칼끝까지 이어지는 날붙이
+function paintBlade(p, hand, tip, { width = 1.9, ramp, trim, guard = 4, grip = 4 }) {
+  const reach = Math.hypot(tip[0] - hand[0], tip[1] - hand[1]);
+  const [ux, uy] = [(tip[0] - hand[0]) / reach, (tip[1] - hand[1]) / reach];
+  const at = (d, side = 0) => [hand[0] + ux * d - uy * side, hand[1] + uy * d + ux * side];
+  p.part(ramp[3], (q) => {
+    q.polygon([at(2.6, -width), at(reach - 3, -width * 0.9), at(reach), at(reach - 3, width * 0.9), at(2.6, width)], [ramp[0], ramp[1], ramp[1], ramp[2]]);
+    if (width > 1.4) q.line(...at(4), ...at(reach - 4), 1, ramp[2]);
+  });
+  p.part(trim[3], (q) => {
+    q.line(...at(-grip), ...at(1), 1.8, RAMPS.wood).line(...at(2.2, -guard), ...at(2.2, guard), 1.9, trim).ellipse(...at(-grip - 0.6), 1.4, 1.4, trim);
+  });
+}
+
 // 덩치에 맞는 크기의 도화지. wide, tall은 기본 크기를 넘는 큰 몬스터용
 function makeBeast(scale, wide = 60, tall = 54) {
   return new Painter(Math.ceil(wide * scale) + 4, Math.ceil(tall * scale) + 4, { scale, x: 2 + 2 * scale, y: 2 + (tall - 42) * scale });
@@ -353,14 +367,58 @@ function paintDragon(skin, { scale }, step) {
   return p.outline(OUTLINE).toSprite(22, 39);
 }
 
-// 암흑 기사는 기사 그림을 어두운 색으로 다시 칠한 것
 function paintDarkKnight(skin, { scale }, step) {
   const fierce = skin === RAMPS.crimson;
-  const look = {
-    tier: 2, cloth: fierce ? RAMPS.crimson : RAMPS.violet, trim: fierce ? RAMPS.fire : RAMPS.violet, metal: RAMPS.dark,
-    glow: fierce ? RAMPS.fire : RAMPS.purple, weapon: "great", crown: null, wing: null,
-  };
-  return paintCharacter("knight", look, { b: step % 2 ? -1 : 0, attacking: false }, { scale });
+  const cloth = fierce ? RAMPS.crimson : RAMPS.violet;
+  const trim = fierce ? RAMPS.fire : RAMPS.violet;
+  const glow = fierce ? RAMPS.fire : RAMPS.purple;
+  const { dark: metal, gold, leather, white } = RAMPS;
+  const b = step % 2 ? -1 : 0;
+  const ratio = scale / 0.9;
+  const p = new Painter(Math.ceil(60 * ratio), Math.ceil(52 * ratio), { scale, x: 2 * ratio, y: 14 * ratio });
+  // 망토
+  p.part(cloth[3], (q) => {
+    q.polygon([[17, 19 + b], [30, 19 + b], [30, 34], [26, 37], [21, 35], [16, 38], [10, 36], [13, 27]], cloth);
+    q.line(15, 25, 13, 36, 1, cloth[3]).line(19, 26, 18, 35, 1, cloth[2]).line(11, 35, 16, 37, 1, trim[1]).line(16, 37, 21, 34, 1, trim[1]);
+  });
+  for (const x of [20, 27.5]) {
+    p.part(metal[3], (q) => {
+      q.polygon([[x - 2.8, 29], [x + 2.8, 29], [x + 2.4, 37], [x - 2.4, 37]], metal).ellipse(x, 32, 2.6, 2, metal);
+      q.polygon([[x - 3, 36], [x + 3, 36], [x + 4.4, 39], [x - 3, 39]], leather);
+    });
+  }
+  // 갑옷과 겉옷
+  p.part(metal[3], (q) => {
+    q.polygon([[16, 19 + b], [32, 19 + b], [30.5, 31], [17.5, 31]], metal);
+    q.polygon([[20.5, 20 + b], [28, 20 + b], [28.5, 34], [24.3, 36], [20, 34]], cloth);
+    q.line(20.5, 21 + b, 20, 34, 1, trim[1]).line(28, 21 + b, 28.5, 34, 1, trim[2]);
+    q.line(17, 28.5, 31, 28.5, 2, leather).dot(23, 27.6, trim[0], 3, 2);
+    q.polygon([[24.3, 21.5 + b], [26.4, 23.8 + b], [24.3, 26.4 + b], [22.2, 23.8 + b]], trim);
+  });
+  // 깃털과 투구
+  p.part(cloth[3], (q) => {
+    q.ellipse(23, 2 + b, 4, 3, cloth).ellipse(18.5, 3 + b, 4, 2.8, cloth).ellipse(14.5, 6 + b, 2.8, 3.2, cloth);
+    q.line(24, 3 + b, 17, 3 + b, 1, cloth[2]).line(17, 3 + b, 14, 8 + b, 1, cloth[2]);
+  });
+  p.part(trim[3], (q) => {
+    q.ellipse(24, 11 + b, 7.8, 7.8, trim);
+    q.polygon([[16.4, 11 + b], [31.6, 11 + b], [30.6, 17.5 + b], [27, 19 + b], [18, 18.5 + b]], trim);
+    q.line(24.5, 4 + b, 26, 10 + b, 1.4, cloth[1]);
+    q.polygon([[19.5, 10 + b], [32, 10 + b], [31.6, 13 + b], [20.5, 13 + b]], "#15161c").line(19, 9.2 + b, 32, 9.2 + b, 1, trim[0]);
+    q.dots(glow[0], [23.5, 11 + b], [28.5, 11 + b]);
+    q.dots("#2a2d36", [23, 15 + b], [25.3, 15 + b], [27.6, 15 + b], [24.2, 16.8 + b], [26.5, 16.8 + b]);
+  });
+  for (const [root, tip] of [[17, 10], [28.5, 36]]) {
+    p.part(gold[3], (q) => q.polygon([[root, 10 + b], [tip, 2 + b], [tip + (root - tip) * 0.18, 8 + b], [root, 13.5 + b]], white).line(root, 11.5 + b, tip + (root - tip) * 0.25, 6 + b, 1, gold[1]));
+  }
+  for (const x of [15.5, 32.5]) p.part(metal[3], (q) => q.ellipse(x, 21 + b, 4, 3.6, trim).line(x - 3, 23 + b, x + 3, 23 + b, 1, trim[1]));
+  // 대검
+  p.part(metal[3], (q) => q.line(33, 22 + b, 36, 27 + b, 3.6, metal));
+  paintBlade(p, [37, 27 + b], [45, -3 + b], { width: 3.4, ramp: [glow[0], glow[0], glow[1], glow[3]], trim, guard: 5.4, grip: 6 });
+  p.part(metal[3], (q) => q.ellipse(37, 27 + b, 2.4, 2.3, metal));
+  p.part(metal[3], (q) => q.line(16, 22 + b, 13, 28 + b, 3.6, metal).ellipse(13, 29 + b, 2.3, 2.2, metal));
+  for (const x of [16, 32]) p.part(trim[3], (q) => q.ellipse(x, 20 + b, 2.6, 2.2, trim));
+  return p.outline(OUTLINE).toSprite(24, 39);
 }
 
 const ENEMY_PAINTERS = {

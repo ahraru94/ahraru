@@ -19,13 +19,48 @@ function patchNoise(x, y, size, salt) {
   return top * (1 - ty) + bottom * ty;
 }
 
-function tileKind(x, y) {
-  return STAGE.tiles[y]?.[x];
-}
-
 const CLIFF = 6; // 언덕 앞면의 높이(도트)
 
-function makeGrassTile(tx, ty) {
+// 앞으로 길이 될 칸에 난 금. ways는 금이 이어지는 두 쪽 [dx, dy]
+function drawCrack(put, tx, ty, ways) {
+  const middle = TILE / 2;
+  const wobble = (x, y, salt, size) => (hash(x, y, salt) - 0.5) * size;
+  // 이웃한 두 칸은 맞닿은 변에서 같은 난수를 쓰므로 금이 끊기지 않는다
+  const ends = ways.map(([dx, dy]) => {
+    const slide = middle + wobble(tx * 2 + dx, ty * 2 + dy, 300, 12);
+    return dx !== 0 ? [dx > 0 ? TILE : 0, slide] : [slide, dy > 0 ? TILE : 0];
+  });
+  let salt = 310;
+  // 두 점 사이를 삐뚤빼뚤하게 잇는다
+  const jagged = (a, b, rough) => {
+    if (rough < 2) return [b];
+    salt += 2;
+    const mid = [(a[0] + b[0]) / 2 + wobble(tx, ty, salt, rough), (a[1] + b[1]) / 2 + wobble(tx, ty, salt + 1, rough)];
+    return [...jagged(a, mid, rough / 2), ...jagged(mid, b, rough / 2)];
+  };
+  const trace = (points, paint) => points.slice(1).forEach(([x, y], i) => {
+    const [fromX, fromY] = points[i];
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x - fromX), Math.abs(y - fromY))));
+    for (let n = 0; n <= steps; n++) paint(Math.round(fromX + ((x - fromX) * n) / steps), Math.round(fromY + ((y - fromY) * n) / steps));
+  });
+  const center = [middle + wobble(tx, ty, 301, 8), middle + wobble(tx, ty, 302, 8)];
+  const main = [ends[0], ...jagged(ends[0], center, 9), ...jagged(center, ends[1], 9)];
+  const twigs = [0.25, 0.5, 0.75].map((at, i) => {
+    const from = main[Math.floor(main.length * at)];
+    const angle = hash(tx, ty, 303 + i) * Math.PI * 2;
+    const reach = 7 + hash(tx, ty, 306 + i) * 6;
+    return [from, ...jagged(from, [from[0] + Math.cos(angle) * reach, from[1] + Math.sin(angle) * reach], 5)];
+  });
+  const inside = (color, x, y, w, h) => { if (x >= 0 && y >= 0 && x < TILE && y < TILE) put(color, x, y, Math.min(w, TILE - x), Math.min(h, TILE - y)); };
+  // 빛은 왼쪽 위에서 오므로 금의 아래쪽 가장자리가 밝다
+  for (const line of [main, ...twigs]) trace(line, (x, y) => inside("#a9dc76", x, y + (line === main ? 2 : 1), 2, 1));
+  trace(main, (x, y) => inside("#6b4a2b", x - 1, y - 1, 3, 3));
+  for (const twig of twigs) trace(twig, (x, y) => inside("#5a4024", x, y, 1, 1));
+  trace(main, (x, y) => inside("#2f2013", x, y, 1, 1));
+}
+
+function makeGrassTile(tiles, tx, ty, crack) {
+  const kindOf = (x, y) => tiles[y]?.[x];
   const tile = makeCanvas(TILE, TILE + CLIFF);
   const c = tile.getContext("2d");
   const put = (color, x, y, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
@@ -81,8 +116,10 @@ function makeGrassTile(tx, ty) {
     put("#cfd5cf", ex + 1, ey - 1, 2, 1);
   }
 
+  if (crack) drawCrack(put, tx, ty, crack.ways);
+
   // 길과 만나는 가장자리
-  const meetsRoad = (dx, dy) => (tileKind(tx + dx, ty + dy) ?? "H") !== "H";
+  const meetsRoad = (dx, dy) => (kindOf(tx + dx, ty + dy) ?? "H") !== "H";
   for (let i = 0; i < TILE; i++) {
     const jag = hash(tx * TILE + i, ty, 5) < 0.4 ? 2 : 1;
     if (meetsRoad(0, -1)) { put("#b4e07e", i, 0); put("#94cc64", i, 1, 1, jag); }
@@ -91,7 +128,7 @@ function makeGrassTile(tx, ty) {
   }
 
   // 아래 칸도 풀밭이면 앞면이 보이지 않으니 그리지 않는다
-  if (tileKind(tx, ty + 1) === "H") return tile;
+  if (kindOf(tx, ty + 1) === "H") return tile;
   for (let y = 0; y < CLIFF; y++) {
     for (let x = 0; x < TILE; x++) {
       const tone = patchNoise(tx * TILE + x, y * 2, 4, 6);
@@ -111,7 +148,8 @@ function makeGrassTile(tx, ty) {
   return tile;
 }
 
-function makeFlatTile(kind, tx, ty) {
+function makeFlatTile(tiles, tx, ty) {
+  const kind = tiles[ty][tx];
   const tile = makeCanvas(TILE, TILE);
   const c = tile.getContext("2d");
   const put = (color, x, y, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
@@ -168,7 +206,7 @@ function makeFlatTile(kind, tx, ty) {
       }
     }
   }
-  if (tileKind(tx, ty - 1) === "H") put("rgba(60, 34, 16, 0.32)", 0, 0, TILE, 2), put("rgba(60, 34, 16, 0.16)", 0, 2, TILE, 2);
+  if (tiles[ty - 1]?.[tx] === "H") put("rgba(60, 34, 16, 0.32)", 0, 0, TILE, 2), put("rgba(60, 34, 16, 0.16)", 0, 2, TILE, 2);
   return tile;
 }
 
@@ -182,8 +220,10 @@ function fillPixelCircle(c, cx, cy, radius, squash = 1, color) {
   }
 }
 
-const TILE_ART = STAGE.tiles.map((row, y) =>
-  [...row].map((kind, x) => (kind === "H" ? makeGrassTile(x, y) : makeFlatTile(kind, x, y))));
+// 맵의 칸 그림. crackAt(x, y)는 앞으로 길이 될 칸이면 그 칸을 돌려준다
+function makeTileArt(tiles, crackAt) {
+  return tiles.map((row, y) => row.map((kind, x) => (kind === "H" ? makeGrassTile(tiles, x, y, crackAt(x, y)) : makeFlatTile(tiles, x, y))));
+}
 
 // 바닥 가운데는 (20, 50)
 function makeCastle(ruined) {

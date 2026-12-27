@@ -2,12 +2,12 @@
 
 // ---------- 적 ----------
 
-function spawnEnemy(type, distance = 0) {
+function spawnEnemy(type, distance = 0, gate = MAIN) {
   const def = ENEMIES[type];
   const hp = Math.round(STAGE.enemyHp * def.hp * STAGE.hpScale(state.stage));
-  const { x, y } = pointOnRoute(distance);
+  const { x, y } = pointOnRoute(distance, gate);
   const enemy = {
-    type, def, distance, x, y, hp, maxHp: hp, shield: 0, dead: false, revived: false, facing: 1, walked: 0,
+    type, def, gate, distance, x, y, hp, maxHp: hp, shield: 0, dead: false, revived: false, facing: 1, walked: 0,
     slow: 0, slowUntil: 0, stunUntil: 0, stunGuard: 0, knockGuard: 0, brk: 0, brkUntil: 0, dots: {},
     held: false, blowTimer: 0.5, blows: 0, swing: 0, // 환생자에게 막혔는지, 다음에 때릴 때까지 남은 시간, 때린 횟수
     slot: 0, lean: 0, // 막힌 적끼리 겹쳐 보이지 않게 벌려 서는 자리와, 그 자리로 옮겨 간 정도(0~1)
@@ -23,18 +23,19 @@ function enemiesNear(x, y, radius) {
 
 const CONTACT = 0.6; // 적은 환생자의 이만큼 앞에서 멈춘다(칸)
 
-// 길을 막고 선 환생자. stop 적이 멈추는 곳, room 더 막아 세울 수 있는 적의 수
+// 길을 막고 선 환생자. spot 서 있는 길 칸, stop 적이 멈추는 곳, room 더 막아 세울 수 있는 적의 수
 function roadGuard() {
   const unit = state.units.find((u) => u.character.road && !isDown(u));
   if (!unit) return null;
-  const stop = roadSpotAt(unit.x, unit.y).at - CONTACT;
+  const spot = roadSpotAt(unit.x, unit.y);
+  const stop = spot.at - CONTACT;
   const held = state.enemies.filter((enemy) => !enemy.dead && !enemy.def.boss && enemy.held && enemy.distance === stop);
-  return { unit, stop, room: statsOf(unit).hold - held.length };
+  return { unit, spot, stop, room: statsOf(unit).hold - held.length };
 }
 
 // 적이 환생자에게 막히는지. 막을 수 있는 수를 넘은 적은 옆으로 지나가고, 보스는 언제나 멈춰 싸운다
 function isBlocked(enemy, guard, step) {
-  if (!guard || isDown(guard.unit) || enemy.distance > guard.stop || enemy.distance + step < guard.stop) return false;
+  if (!guard || isDown(guard.unit) || !passes(enemy.gate, guard.spot) || enemy.distance > guard.stop || enemy.distance + step < guard.stop) return false;
   if (enemy.held && enemy.distance === guard.stop) return true;
   if (!enemy.def.boss && guard.room <= 0) return false;
   if (!enemy.def.boss) guard.room -= 1;
@@ -86,7 +87,7 @@ function moveEnemies(dt) {
       enemy.distance += step;
       enemy.walked += step;
     }
-    const spot = pointOnRoute(enemy.distance);
+    const spot = pointOnRoute(enemy.distance, enemy.gate);
     if (Math.abs(spot.x - enemy.x) > 1e-4) enemy.facing = Math.sign(spot.x - enemy.x);
     enemy.x = spot.x;
     enemy.y = spot.y;
@@ -269,7 +270,7 @@ function hit(enemy, stats, amount, source) {
     enemy.stunGuard = time + length + 1.6; // 계속 묶어 둘 수는 없게 한다
   }
   if (stats.knock && enemy.knockGuard <= time) {
-    enemy.distance = Math.max(0, enemy.distance - stats.knock * (def.boss ? 0.1 : def.elite ? 0.5 : 1));
+    enemy.distance = Math.max(enemy.gate.start, enemy.distance - stats.knock * (def.boss ? 0.1 : def.elite ? 0.5 : 1));
     enemy.knockGuard = time + 0.9;
   }
   if (stats.dot) {
@@ -427,7 +428,7 @@ function mend(thing, rate) {
 const EFFECT_TIME = {
   slash: 0.2, bigslash: 0.28, spin: 0.3, stab: 0.16, quake: 0.4, beam: 0.2, wave: 0.3, arrow: 0.15, snipe: 0.22, dagger: 0.15,
   gun: 0.12, shadow: 0.28, burst: 0.42, rain: 0.45, fall: 0.45, lob: 0.5, magic: 0.4, chain: 0.22, coin: 0.9, core: 1.2,
-  charge: 0.6, levelup: 0.7, evolve: 1.3, miss: 0.5, crit: 0.35, ring: 0.6, boom: 0.7, enemyShot: 0.35,
+  charge: 0.6, crumble: 1.1, levelup: 0.7, evolve: 1.3, miss: 0.5, crit: 0.35, ring: 0.6, boom: 0.7, enemyShot: 0.35,
   clash: 0.25, castleHit: 1, mend: 0.8, soul: 1.2,
 }; // 초
 

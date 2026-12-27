@@ -154,7 +154,9 @@ footer p { margin: 0; min-height: 1.5em; color: #b9c2b4; text-align: center; }
   line-height: 1.35;
 }
 .card small { color: #f3c35b; font-size: 0.9em; }
-.card canvas { width: calc(var(--card) - 6px); height: calc((var(--card) - 6px) * 0.9167); image-rendering: pixelated; }
+.card canvas { width: calc(var(--card) - 6px); height: calc((var(--card) - 6px) * 0.9167); }
+/* 도트 그림은 또렷하게 늘린다. 캐릭터 그림(smooth)은 이미 크게 그려져 있다 */
+.card canvas:not(.smooth), #info canvas:not(.smooth), .choice canvas:not(.smooth) { image-rendering: pixelated; }
 .card.tool { background: #3a352b; }
 .card.building { background: #322f47; }
 .card.building canvas { image-rendering: auto; }
@@ -167,7 +169,7 @@ footer p { margin: 0; min-height: 1.5em; color: #b9c2b4; text-align: center; }
 #info h2 { margin: 0; color: #f3c35b; font-size: 1.05rem; }
 #info p { min-height: 0; margin: 0; color: inherit; text-align: left; }
 #info ul { margin: 0; padding: 0; list-style: none; }
-#info canvas { flex: none; width: 60px; height: 55px; image-rendering: pixelated; }
+#info canvas { flex: none; width: 60px; height: 55px; }
 #info canvas.area { width: 84px; height: 56px; }
 #info .tip { color: #f0dba4; }
 #info .future { color: #b9c2b4; }
@@ -234,7 +236,7 @@ dialog > p { margin: 0 0 16px; color: #b9c2b4; line-height: 1.6; }
   background: #26373a;
 }
 .pictures { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.choice canvas { width: 120px; height: 104px; image-rendering: pixelated; }
+.choice canvas { width: 120px; height: 104px; }
 .choice canvas.area { width: 84px; height: 56px; }
 .choice h3 { margin: 4px 0 6px; text-align: center; font-size: 1.1rem; }
 .choice > small { color: #b9c2b4; text-align: center; }

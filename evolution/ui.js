@@ -40,7 +40,7 @@ function portraitOf(sprites, width, height) {
 function cardPortrait(item) {
   if (item.boon) return portraitOf(toolArt(item, 1).idle.map((sprite) => [sprite, 28, 51]), 56, 52); // 건물은 키가 크다
   if (item.isTool) return portraitOf(toolArt(item, 1).idle.map((sprite) => [sprite, 24, 40]), 48, 44);
-  return portraitOf([[characterArt({ character: item, tier: 0, path: [] }).idle[0], 22, 41]], 48, 44);
+  return characterPortrait({ character: item, tier: 0 }, 48, 44);
 }
 
 function buildRoster() {
@@ -203,6 +203,20 @@ function fightLines(now, next, isTool) {
   ];
 }
 
+// 금 간 땅에 서 있으면 그 칸이 언제 길이 되는지
+function crackLine({ x, y }) {
+  const crack = crackAt(x, y);
+  return crack ? `${crack.after}스테이지 뒤에 길이 될 땅` : null;
+}
+
+// 입구가 여럿이면, 환생자가 선 자리로 그중 몇 곳의 적이 지나가는지
+function guardLine({ x, y }) {
+  const { gates } = currentMap();
+  const met = gates.filter((gate) => passes(gate, roadSpotAt(x, y))).length;
+  if (gates.length === 1) return null;
+  return `지나가는 적: ${met === gates.length ? "모든 입구" : `입구 ${gates.length}곳 중 ${met}곳`}`;
+}
+
 function roadLine(thing, { area }) {
   const road = roadIn(area, thing.x, thing.y, thing.dir);
   return `닿는 길 ${tilesText(road)}${moveHint(area, road)}`;
@@ -220,6 +234,7 @@ function unitLines(unit, now, next) {
       ...fightLines(now, next),
       `체력 ${lifeLine(unit)}${next ? ` → ${formatNumber(next.hp)}` : ""}`,
       `한 번에 막는 적 ${now.hold}명`,
+      guardLine(unit),
       kindText(now),
       unit.tier < unit.character.lives.length - 1 ? `다음 환생: ${nextLife(unit).name}` : "더 환생하지 않는 최종 형태",
     ];
@@ -229,6 +244,7 @@ function unitLines(unit, now, next) {
     roadLine(unit, now),
     helpsOthers(now) ? `동료를 돕는 범위 둘레 ${tilesText(now.range)}` : null,
     kindText(now),
+    crackLine(unit),
   ];
 }
 
@@ -252,6 +268,7 @@ function toolLines(tool, now, next) {
     `내구도 ${lifeLine(tool)}`,
     kindText(now),
     tool.rider ? `탑승 효과: ${RIDERS[tool.rider.character.id].label}` : null,
+    crackLine(tool),
   ];
 }
 
@@ -266,6 +283,7 @@ function buildingLines(tool, now, next) {
     rider ? null : `${withParticle(guestNames(def), "을", "를")} 넣으면 힘이 ${RIDER_BOON}배`,
     `내구도 ${lifeLine(tool)}`,
     ...(rider ? [`${unitName(rider)} 전투력 ${formatNumber(powerOf(now))}`, roadLine(tool, now)] : []),
+    crackLine(tool),
   ];
 }
 
@@ -449,7 +467,7 @@ function openEvolution(unit) {
     const traits = element("ul", "traits");
     for (const line of traitTexts(stats)) traits.append(element("li", "", line));
     const pictures = element("div", "pictures");
-    pictures.append(portraitOf([[characterArt(evolved).idle[0], 28, 50]], 60, 52), areaIcon(stats.area));
+    pictures.append(characterPortrait(evolved, 60, 52), areaIcon(stats.area));
     card.append(pictures, element("h3", "", name), list, traits);
     const after = pendingEvolution({ ...evolved, level: MAX_LEVEL });
     if (after) card.append(element("p", "after", `다음 진화: ${after.choices.map((choice) => choice.name).join(", ")}`));
@@ -474,7 +492,7 @@ function lifeCards(character) {
     const stats = formOf(character, tier, []);
     const card = element("article", "choice life");
     const pictures = element("div", "pictures");
-    pictures.append(portraitOf([[characterArt({ character, tier, path: [] }).idle[0], 28, 50]], 60, 52));
+    pictures.append(characterPortrait({ character, tier }, 60, 52));
     const list = element("ul");
     for (const line of [
       `공격력 ${formatNumber(stats.damage)}, 체력 ${formatNumber(stats.hp)}`,
@@ -515,7 +533,7 @@ function openBook(id = CHARACTERS[0].id) {
       return node;
     };
     const pictures = element("div", "pictures");
-    pictures.append(portraitOf([[characterArt({ character, tier: 2, path: [a] }).idle[0], 28, 50]], 60, 52), areaIcon(formOf(character, 2, [a]).area));
+    pictures.append(characterPortrait({ character, tier: 2, path: [a] }, 60, 52), areaIcon(formOf(character, 2, [a]).area));
     column.append(pictures, element("h3", "", top.name), element("small", "", `2차 · 10레벨 · ${rangeOf(a)}`));
     top.next.forEach((third, b) => {
       column.append(entry("p", "third", `3차 ${third.name}`, rangeOf(a, b)));
@@ -536,9 +554,12 @@ function openBook(id = CHARACTERS[0].id) {
 }
 
 function showLoss() {
+  const advice = currentMap().gates.length > 1
+    ? "시작하기 전에 센 캐릭터와 도구를 길이 합쳐진 뒤쪽으로 옮겨 보세요. 거기는 모든 입구의 적이 지나가요."
+    : "시작하기 전에 남은 코인으로 캐릭터를 더 키워 보세요.";
   openDialog({
     title: "성이 무너졌습니다",
-    text: `${state.stage}스테이지까지 왔어요. 이번에 번 코인 ${formatNumber(state.stageGain.coins)}개와 핵 ${state.stageGain.cores}개에, 핵 ${STAGE.retryCores}개를 더 받고, 성을 모두 고쳐서 다시 도전할 수 있어요. 시작하기 전에 남은 코인으로 캐릭터를 더 키워 보세요.`,
+    text: `${state.stage}스테이지까지 왔어요. 이번에 번 코인 ${formatNumber(state.stageGain.coins)}개와 핵 ${state.stageGain.cores}개에, 핵 ${STAGE.retryCores}개를 더 받고, 성을 모두 고쳐서 다시 도전할 수 있어요. ${advice}`,
     buttons: [
       button("이 스테이지 다시 도전", () => {
         closeDialog();
@@ -575,12 +596,24 @@ function showWin() {
 // ---------- 알림 띠 ----------
 
 let bannerTimer = 0;
+let nextBanner = null; // 지금 띠가 사라지면 이어서 보여 줄 [제목, 글]
 
 function showBanner(title, text) {
   ui.banner.replaceChildren(element("strong", "", title), element("span", "", text));
   ui.banner.hidden = false;
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => { ui.banner.hidden = true; }, 2200);
+  bannerTimer = setTimeout(() => {
+    ui.banner.hidden = true;
+    const next = nextBanner;
+    nextBanner = null;
+    if (next) showBanner(...next);
+  }, 2200);
+}
+
+// 보스 처치처럼 먼저 뜬 알림을 덮지 않고 그 뒤에 보여준다
+function queueBanner(title, text) {
+  if (ui.banner.hidden) showBanner(title, text);
+  else nextBanner = [title, text];
 }
 
 // ---------- 숫자와 버튼 상태 ----------
@@ -609,15 +642,19 @@ function hintText() {
   const turning = ghost && isAimed(statsFor(ghost).area) && matchMedia("(hover: hover)").matches ? " (R 키: 방향 돌리기)" : "";
   const road = ghost?.character?.road;
   if (state.moving && road) return "옮길 길을 누르세요";
-  if (state.moving) return `${state.moving.tool ? `내릴 칸을 누르세요${ghost.home ? ". 반짝이는 칸이 타기 전 자리예요" : ""}` : "옮길 칸을 누르세요"}${turning}`;
+  const crack = ghost && !road && state.hover && crackAt(state.hover.x, state.hover.y);
+  if (crack) return `금 간 땅이에요. ${crack.after}스테이지가 끝나면 길이 되고, 여기 선 캐릭터와 도구는 옆 칸으로 옮겨져요`;
+  if (state.moving) return `${state.moving.tool ? `내릴 칸을 누르세요${ghost.home && canPlace(ghost.home.x, ghost.home.y) ? ". 반짝이는 칸이 타기 전 자리예요" : ""}` : "옮길 칸을 누르세요"}${turning}`;
   if (state.selected) {
     const { name, cost } = state.selected;
-    if (ghost) return `${name}: ${road ? "길을 눌러 세우세요. 붉은 칸에는 못 세워요" : "세울 초록색 칸을 누르세요"}${turning}`;
+    const everyGate = currentMap().gates.length > 1 ? ". 밝은 칸은 모든 적이 지나가요" : "";
+    if (ghost) return `${name}: ${road ? `길을 눌러 세우세요. 붉은 칸에는 못 세워요${everyGate}` : "세울 초록색 칸을 누르세요"}${turning}`;
     return isTaken(state.selected) ? `${name}: 이미 세웠어요. 하나만 세울 수 있어요` : `${name}: 코인이 ${formatNumber(cost - state.coins)}개 더 있어야 세울 수 있어요`;
   }
   const grave = state.units.find(isDown);
   if (grave && (state.running || grave.wait === 0)) return graveHint(grave);
-  if (!state.running) return `다음 적: ${previewText()}`;
+  const opened = GATES.find(({ after }) => after === state.stage - 1 && after > 0);
+  if (!state.running) return `${opened ? `${opened.name}에도 입구가 열렸어요. ` : ""}다음 적: ${previewText()}`;
   if (state.tools.some((tool) => tool.broken)) return "연기가 나는 도구는 부서진 거예요. 눌러서 수리하세요";
   if (everyone().some(canEvolve)) return "머리 위에 느낌표가 뜬 캐릭터는 진화할 수 있어요";
   if (state.castleHp < castleMax()) return `깎인 성은 보스를 쓰러뜨려야 다시 차요. 다음 보스는 ${Math.ceil(state.stage / 10) * 10}스테이지`;
@@ -666,7 +703,7 @@ function tileAt(event) {
   const x = Math.floor((event.clientX - rect.left) / unit);
   const py = (event.clientY - rect.top) / unit - HEADROOM;
   for (let y = ROWS - 1; y >= 0; y--) {
-    if (py >= y - (STAGE.tiles[y][x] === "H" ? LIFT : 0) && py < y + 1) return { x, y };
+    if (py >= y - (kindAt(x, y) === "H" ? LIFT : 0) && py < y + 1) return { x, y };
   }
   return null;
 }

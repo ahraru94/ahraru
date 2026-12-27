@@ -8,16 +8,41 @@ const SAVE_KEY = "evolution-defense-save";
 
 // ---------- 길 ----------
 
-const segments = STAGE.route.slice(1).map(([x, y], i) => {
-  const [fromX, fromY] = STAGE.route[i];
+// 꺾이는 지점들을 이은 길을 곧은 토막으로 나눈다
+const segmentsOf = (points) => points.slice(1).map(([x, y], i) => {
+  const [fromX, fromY] = points[i];
   return { fromX, fromY, x, y, length: Math.hypot(x - fromX, y - fromY) };
 });
-const routeLength = segments.reduce((sum, s) => sum + s.length, 0);
-const routeEnd = segments[segments.length - 1]; // 성이 있는 칸
+const lengthOf = (segments) => segments.reduce((sum, s) => sum + s.length, 0);
 
-// 출발점에서 distance칸만큼 걸었을 때의 위치
-function pointOnRoute(distance) {
-  let left = Math.max(0, distance);
+const mainRoad = segmentsOf(STAGE.route);
+const routeLength = lengthOf(mainRoad);
+const routeEnd = mainRoad[mainRoad.length - 1]; // 성이 있는 칸
+
+// 적이 들어오는 입구. MAIN은 처음부터 열려 있고, 나머지는 after 스테이지가 끝나면 열려서 join에서 원래 길과 합쳐진다.
+// start는 join에서 거꾸로 센 값이라, 어느 입구로 왔든 distance가 같으면 성까지 남은 길도 같다
+const MAIN = { after: 0, road: mainRoad, start: 0, join: routeLength, cells: [] };
+const GATES = [MAIN, ...STAGE.gates.map((data) => {
+  const road = segmentsOf(data.path);
+  const end = road[road.length - 1];
+  const length = lengthOf(road);
+  const join = Array.from({ length: routeLength }, (_, at) => cellOnRoute(at)).findIndex(({ x, y }) => x === end.x && y === end.y);
+  const gate = { ...data, road, join, start: join - length };
+  // 새로 길이 될 칸. ways는 길이 이어지는 두 쪽 [dx, dy]
+  const cells = Array.from({ length: length + 1 }, (_, i) => cellOnRoute(gate.start + i, gate));
+  const toward = (a, b) => [b.x - a.x, b.y - a.y];
+  gate.cells = cells.slice(0, -1).map((cell, i) => {
+    const out = toward(cell, cells[i + 1]);
+    return { ...cell, after: data.after, ways: [i > 0 ? toward(cell, cells[i - 1]) : out.map((step) => -step), out] };
+  });
+  return gate;
+})];
+
+// gate로 들어온 적이 distance만큼 왔을 때의 위치. 길이 합쳐지기 전까지는 그 입구의 길을 걷는다
+function pointOnRoute(distance, gate = MAIN) {
+  const branch = distance < gate.join;
+  const segments = branch ? gate.road : mainRoad;
+  let left = Math.max(0, branch ? distance - gate.start : distance);
   for (const s of segments) {
     if (left <= s.length) {
       const t = left / s.length;
@@ -29,20 +54,53 @@ function pointOnRoute(distance) {
   return { x: last.x, y: last.y };
 }
 
-const ROAD_STEP = 0.1;
-const roadPoints = Array.from({ length: Math.ceil(routeLength / ROAD_STEP) }, (_, i) => pointOnRoute(i * ROAD_STEP));
-
-// 환생자가 설 수 있는 길 칸. at은 출발점에서부터의 거리. 적이 나오는 칸과 거기서 이어지는 몇 칸은 뺀다
-const roadSpots = [];
-for (let at = STAGE.spawnGap + 1; at < routeLength; at++) {
-  const point = pointOnRoute(at);
-  roadSpots.push({ x: Math.round(point.x), y: Math.round(point.y), at });
+function cellOnRoute(distance, gate) {
+  const { x, y } = pointOnRoute(distance, gate);
+  return { x: Math.round(x), y: Math.round(y) };
 }
-const roadSpotAt = (x, y) => roadSpots.find((spot) => spot.x === x && spot.y === y);
+
+const ROAD_STEP = 0.1;
+
+// 입구가 gates만큼 열렸을 때의 맵
+//   tiles  칸의 종류
+//   points 모든 길을 따라 ROAD_STEP마다 찍은 점
+//   spots  환생자가 설 수 있는 길 칸. at은 거기까지 온 거리. 적이 나오는 칸과 거기서 이어지는 몇 칸은 뺀다
+//   tables roadTable이 재 둔 목록
+function makeMap(gates) {
+  const tiles = STAGE.tiles.map((row) => [...row]);
+  for (const { cells } of gates) cells.forEach(({ x, y }, i) => { tiles[y][x] = i === 0 ? "S" : "."; });
+  const first = STAGE.spawnGap + 1;
+  return {
+    gates,
+    tiles,
+    points: gates.flatMap((gate) => Array.from({ length: Math.round((gate.join - gate.start) / ROAD_STEP) }, (_, i) => pointOnRoute(gate.start + i * ROAD_STEP, gate))),
+    spots: gates.flatMap((gate) => Array.from({ length: gate.join - gate.start - first }, (_, i) => {
+      const at = gate.start + first + i;
+      return { ...cellOnRoute(at, gate), at, gate };
+    })),
+    tables: new Map(),
+  };
+}
+
+// 지금 스테이지의 맵. 입구가 열린 수마다 한 번만 만든다
+const maps = [];
+function currentMap() {
+  const open = GATES.filter((gate) => state.stage > gate.after);
+  return (maps[open.length] ??= makeMap(open));
+}
+
+const kindAt = (x, y) => currentMap().tiles[y][x];
+const roadSpotAt = (x, y) => currentMap().spots.find((spot) => spot.x === x && spot.y === y);
+
+// 앞으로 길이 될 '금 간 땅'이면 그 칸
+const crackAt = (x, y) => GATES.flatMap(({ cells }) => cells).find((cell) => cell.x === x && cell.y === y && state.stage <= cell.after);
+
+// gate로 들어온 적이 그 칸을 지나가는지. 다른 입구의 길에는 가지 않고, 원래 길은 합쳐진 뒤부터 지나간다
+const passes = (gate, spot) => gate === spot.gate || (spot.gate === MAIN && spot.at >= gate.join);
 
 // (x, y)에서 dir 쪽을 볼 때 공격이 닿는 길의 길이(칸)
 function roadIn(area, x, y, dir) {
-  return roadPoints.filter((point) => inArea(area, dir, point.x - x, point.y - y)).length * ROAD_STEP;
+  return currentMap().points.filter((point) => inArea(area, dir, point.x - x, point.y - y)).length * ROAD_STEP;
 }
 
 // (x, y)에서 길에 가장 많이 닿는 방향
@@ -53,17 +111,17 @@ function bestDir(area, x, y) {
 }
 
 // 범위마다 언덕 칸별로 닿는 길을 재서, 많이 닿는 칸부터 늘어놓은 목록
-const roadTables = new Map();
 function roadTable(area) {
+  const { tiles, tables } = currentMap();
   const key = Object.values(area).join("/");
-  if (!roadTables.has(key)) {
+  if (!tables.has(key)) {
     const list = [];
-    STAGE.tiles.forEach((row, y) => [...row].forEach((kind, x) => {
+    tiles.forEach((row, y) => row.forEach((kind, x) => {
       if (kind === "H") list.push({ x, y, road: roadIn(area, x, y, bestDir(area, x, y)) });
     }));
-    roadTables.set(key, list.sort((a, b) => b.road - a.road));
+    tables.set(key, list.sort((a, b) => b.road - a.road));
   }
-  return roadTables.get(key);
+  return tables.get(key);
 }
 
 // ---------- 게임 상태 ----------
@@ -125,7 +183,7 @@ function face(thing, dir) {
 function prepareStage(stage) {
   state.running = false;
   state.stage = stage;
-  state.countdown = STAGE.waveDelay;
+  state.countdown = STAGE.gates.some(({ after }) => after === stage - 1) ? STAGE.gateDelay : STAGE.waveDelay;
   state.queue = stagePlan(stage);
   state.enemies = [];
   state.zones = [];
@@ -163,8 +221,28 @@ function clearStage() {
   // 성은 그대로 두고, 도구와 환생자만 조금 손본다
   for (const thing of [...state.tools, ...state.units]) if (thing.hp > 0) thing.hp = Math.min(maxHpOf(thing), thing.hp + maxHpOf(thing) * 0.3);
   prepareStage(cleared + 1);
+  const opened = GATES.find(({ after }) => after === cleared);
+  if (opened) openGate(opened);
   saveGame();
   if (cleared === STAGE.lastStage && !state.endless) showWin();
+}
+
+// 새 입구가 열리면 그 자리에 있던 것들은 옆으로 비켜서고, 흙먼지가 일며 길이 난다
+function openGate({ name, cells }) {
+  const moved = leaveRoad();
+  for (const { x, y } of cells) addEffect({ kind: "crumble", x, y });
+  queueBanner(moved ? `새 입구가 열렸어요. ${moved}` : "새 입구가 열렸어요", `${name}에서도 적이 나와요`);
+}
+
+// 길이 된 칸에 서 있던 캐릭터와 도구를 가장 가까운 빈 칸으로 옮기고, 무엇을 옮겼는지 알리는 말을 돌려준다
+function leaveRoad() {
+  const stuck = [...state.units, ...state.tools].filter((thing) => !thing.character?.road && kindAt(thing.x, thing.y) !== "H");
+  for (const thing of stuck) {
+    const tile = freeTileNear(thing);
+    if (tile) settle(thing, tile, bestDir(statsFor(thing).area, tile.x, tile.y));
+  }
+  const names = [...new Set(stuck.map(({ def }) => (def ? (def.boon ? "건물" : "도구") : "캐릭터")))].join(", ");
+  return names && `길에 있던 ${withParticle(names, "은", "는")} 옆 칸으로 옮겼어요`;
 }
 
 // ---------- 저장 ----------
@@ -225,6 +303,8 @@ function loadGame(data) {
   state.castleHp = Math.min(state.castleHp, castleMax());
   refundCheap();
   prepareStage(data.stage);
+  const moved = leaveRoad(); // 입구가 늘어나기 전에 저장한 판이면 길이 된 칸에 서 있을 수 있다
+  if (moved) queueBanner("새 길이 났어요", moved);
   updateUi();
 }
 
@@ -289,7 +369,7 @@ function placing() {
 function canPlace(x, y) {
   const { selected, moving } = state;
   const road = moving ? moving.thing.character?.road : selected.road;
-  const free = (road ? roadSpotAt(x, y) : STAGE.tiles[y][x] === "H") && !occupantAt(x, y);
+  const free = (road ? roadSpotAt(x, y) : kindAt(x, y) === "H") && !occupantAt(x, y);
   return state.castleHp > 0 && Boolean(free) && (moving !== null || canBuy(selected));
 }
 
@@ -299,7 +379,7 @@ function aimAt(thing, x, y) {
   if (state.turn !== null) return state.turn;
   const road = thing.character?.road && roadSpotAt(x, y);
   if (road) {
-    const from = pointOnRoute(road.at - 1);
+    const from = pointOnRoute(road.at - 1, road.gate);
     return DIRECTIONS.findIndex(([dx, dy]) => dx === Math.round(from.x) - x && dy === Math.round(from.y) - y);
   }
   if (home && home.x === x && home.y === y) return home.dir;
@@ -314,6 +394,20 @@ function placeAt(tile) {
   state.coins -= selected.cost;
   (selected.isTool ? state.tools : state.units).push(thing);
   selectCard(null);
+  explainCrack(tile, "금 간 땅에 세웠어요");
+}
+
+// 맵 위의 것을 다른 칸에 놓는다
+function settle(thing, tile, dir) {
+  Object.assign(thing, tile);
+  if (thing.rider) Object.assign(thing.rider, tile);
+  face(thing, dir);
+}
+
+// 금 간 땅이면 언제 길이 되는지 알려준다
+function explainCrack({ x, y }, title) {
+  const crack = crackAt(x, y);
+  if (crack) showBanner(title, `${crack.after}스테이지가 끝나면 길이 돼요`);
 }
 
 // 자리 옮기기와 도구에서 내리기. 다른 캐릭터나 도구를 누르면 그만둔다
@@ -327,10 +421,9 @@ function moveTo(tile) {
   if (!canPlace(tile.x, tile.y)) return;
   const dir = aimAt(thing, tile.x, tile.y);
   if (tool) getOff(tool, tile);
-  Object.assign(thing, tile);
-  if (thing.rider) Object.assign(thing.rider, tile);
-  face(thing, dir);
+  settle(thing, tile, dir);
   inspect(thing);
+  explainCrack(tile, "금 간 땅으로 옮겼어요");
 }
 
 // 보는 방향을 시계 방향으로 돌린다. 자리를 고르는 중이면 미리 보이는 방향을 돌린다
@@ -472,22 +565,19 @@ function board(unit, tool) {
   inspect(tool);
 }
 
-// 자리를 고르지 않고 내리게 될 때(도구가 부서지거나 팔릴 때)는 타기 전에 있던 칸으로 돌아간다.
-// 그 칸이 찼으면 거기서 가장 가까운 빈 칸
-function landingSpot(tool) {
-  const free = [];
-  STAGE.tiles.forEach((row, y) => [...row].forEach((kind, x) => {
-    if (kind === "H" && !occupantAt(x, y)) free.push({ x, y });
-  }));
-  const home = tool.rider.home ?? tool;
-  const near = (tile) => Math.hypot(tile.x - home.x, tile.y - home.y);
-  return free.length > 0 ? free.reduce((a, b) => (near(b) < near(a) ? b : a)) : null;
+// (x, y)에서 가장 가까운 빈 언덕 칸
+function freeTileNear({ x, y }) {
+  const free = currentMap().tiles.flatMap((row, ty) => row.map((kind, tx) => ({ kind, x: tx, y: ty }))).filter((tile) => tile.kind === "H" && !occupantAt(tile.x, tile.y));
+  if (free.length === 0) return null;
+  const far = (tile) => Math.hypot(tile.x - x, tile.y - y);
+  const best = free.reduce((a, b) => (far(b) < far(a) ? b : a));
+  return { x: best.x, y: best.y };
 }
 
 function getOff(tool, spot) {
   const unit = tool.rider;
   if (!unit) return true;
-  const tile = spot ?? landingSpot(tool);
+  const tile = spot ?? freeTileNear(unit.home ?? tool); // 자리를 고르지 않고 내리면(도구가 부서지거나 팔릴 때) 타기 전에 있던 칸으로 돌아간다
   if (!tile) return false;
   const { home } = unit;
   tool.rider = null;
@@ -510,7 +600,10 @@ function clickTile(tile) {
     if (unit && thing?.def) board(unit, thing);
     else if (tool && thing?.character) board(thing, tool);
     else inspect(thing);
-  } else inspect(thing);
+  } else {
+    inspect(thing);
+    if (tile && !thing) explainCrack(tile, "금 간 땅이에요");
+  }
 }
 
 // ---------- 진행 ----------
@@ -531,11 +624,22 @@ function update(dt) {
   updateUi();
 }
 
+// 적의 절반은 처음 입구로, 나머지는 새 입구들이 나눠서 나온다. 종류마다 따로 세어서 고르게 섞는다.
+// 보스는 언제나 처음 입구로 온다
+function nextGate(type) {
+  const [first, ...others] = currentMap().gates;
+  const left = state.queue.filter((other) => other === type).length;
+  if (ENEMIES[type].boss || others.length === 0 || left % 2 === 0) return first;
+  return others[((left - 1) / 2) % others.length];
+}
+
 function fight(dt) {
   state.time += dt;
   state.spawnTimer -= dt;
   while (state.queue.length > 0 && state.spawnTimer <= 0) {
-    spawnEnemy(state.queue.shift());
+    const type = state.queue.shift();
+    const gate = nextGate(type);
+    spawnEnemy(type, gate.start, gate);
     state.spawnTimer += STAGE.spawnInterval(state.stage);
   }
   updateAuras(dt);

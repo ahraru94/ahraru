@@ -35,12 +35,17 @@ const THEMES = [
   [["saturation", "#7c7a90"], ["multiply", "#a9a6dc"]],
   [["saturation", "#a07a70"], ["multiply", "#e29482"]],
 ];
+const plainArt = []; // 열린 입구의 수마다, 분위기를 입히기 전의 칸 그림
 const themeCache = new Map();
 
-function tilesOf(stage) {
-  const index = Math.floor((stage - 1) / 10) % THEMES.length;
-  if (!themeCache.has(index)) {
-    themeCache.set(index, TILE_ART.map((row) => row.map((tile) => {
+// 지금 스테이지의 칸 그림
+function tileArt() {
+  const { gates, tiles } = currentMap();
+  const index = Math.floor((state.stage - 1) / 10) % THEMES.length;
+  const key = `${index}/${gates.length}`;
+  if (!themeCache.has(key)) {
+    const plain = (plainArt[gates.length] ??= makeTileArt(tiles, crackAt));
+    themeCache.set(key, plain.map((row) => row.map((tile) => {
       if (THEMES[index].length === 0) return tile;
       const copy = makeCanvas(tile.width, tile.height);
       const c = copy.getContext("2d");
@@ -55,7 +60,7 @@ function tilesOf(stage) {
       return copy;
     })));
   }
-  return themeCache.get(index);
+  return themeCache.get(key);
 }
 
 function toDots(tiles) {
@@ -92,7 +97,8 @@ function drawSprite(sprite, x, y, facing = 1) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(facing, 1);
-  ctx.drawImage(sprite, -sprite.anchor, -sprite.foot);
+  const size = sprite.size ?? 1; // 캐릭터 그림은 도트보다 잘게 그려져 있다
+  ctx.drawImage(sprite, -sprite.anchor, -sprite.foot, sprite.width * size, sprite.height * size);
   ctx.restore();
 }
 
@@ -136,6 +142,8 @@ function drawStars(cx, y) {
   for (let i = 0; i < 3; i++) {
     const angle = performance.now() / 260 + (i * Math.PI * 2) / 3;
     const [x, dy] = [cx + Math.cos(angle) * 8, y + Math.sin(angle) * 3];
+    put(x - 2, dy - 1, OUTLINE, 5, 3);
+    put(x - 1, dy - 2, OUTLINE, 3, 5);
     put(x - 1, dy, "#ffe26a", 3, 1);
     put(x, dy - 1, "#ffe26a", 1, 3);
   }
@@ -148,6 +156,14 @@ function breathing(art, x, y) {
 
 // 그림을 그리기 시작하는 높이. 언덕은 솟아 있고, 환생자는 적과 같은 높이의 길에 선다
 const topOf = ({ character, y }) => y * TILE - (character?.road ? 2 : LIFT_DOTS);
+
+const tallOf = (unit) => characterArt(unit).idle[0].tall;
+
+// 머리 위에 띄우는 표시의 높이. 맨 윗줄에서도 화면 밖으로 나가지 않게 한다
+const overHead = (unit, foot, gap) => Math.max(foot - tallOf(unit) - gap, 1 - HEADROOM * TILE);
+
+// 도구에 탄 캐릭터의 발 높이(칸의 위에서 아래로). 맨 윗줄에서는 머리가 잘리지 않게 낮춰 앉힌다
+const seatOf = ({ def, rider, y }) => def.boon ? BUILDING_SEAT.y : Math.max(17, tallOf(rider) + LIFT_DOTS - (y + HEADROOM) * TILE);
 
 function drawUnit(unit) {
   const { character, x, y, swing = 0, facing = 1, tier } = unit;
@@ -181,7 +197,7 @@ function drawSouls(cx, cy, count) {
 
 function drawGrave(unit, left, top) {
   drawShadow(left + 16, top + 25, 13);
-  drawSprite(GRAVE_ART, left + 16, top + 26);
+  drawSprite(graveArt(), left + 16, top + 26);
   if (unit.booked) drawFlame(left + 16, Math.round(top - 9 + Math.sin(performance.now() / 260) * 2), RAMPS.soul); // 살리는 값을 냈다
 }
 
@@ -208,8 +224,8 @@ function drawTool(tool) {
   if (rider) {
     const art = characterArt(rider);
     const sprite = swing > 0 ? art.attack : breathing(art, x, y);
-    if (def.boon) drawSprite(sprite, left + 16 + BUILDING_SEAT.x, top + BUILDING_SEAT.y, tool.facing);
-    else drawSprite(sprite, left + 16 - (view ? 0 : facing * 3) + shake, top + 17, view ? rider.facing : facing);
+    if (def.boon) drawSprite(sprite, left + 16 + BUILDING_SEAT.x, top + seatOf(tool), tool.facing);
+    else drawSprite(sprite, left + 16 - (view ? 0 : facing * 3) + shake, top + seatOf(tool), view ? rider.facing : facing);
   }
   drawSprite(front, left + 16 + shake, top + 27, facing);
   if (!tool.broken) return;
@@ -244,11 +260,10 @@ function drawUnitMarks(unit) {
   drawLevel(unit.tier, unit.level, left, top);
   if (unit.character.road) {
     const ratio = unit.hp / maxHpOf(unit);
-    const above = top + 20 - characterArt(unit).idle[0].tall;
-    drawBar(left + 16, above, 28, ratio, unit.hurt > 0.6 ? BAR_COLORS.white : ratio > 0.3 ? BAR_COLORS.soul : BAR_COLORS.red);
+    drawBar(left + 16, overHead(unit, top + 26, 6), 28, ratio, unit.hurt > 0.6 ? BAR_COLORS.white : ratio > 0.3 ? BAR_COLORS.soul : BAR_COLORS.red);
   }
-  if (unit.stunUntil > state.time) drawStars(left + 16, top - 8);
-  else if (canEvolve(unit)) drawReady(left + 16, top - 18);
+  if (unit.stunUntil > state.time) drawStars(left + 16, overHead(unit, top + 26, 1));
+  else if (canEvolve(unit)) drawReady(left + 16, overHead(unit, top + 26, 12));
 }
 
 // 무덤 위의 표시: 기다려야 하는 시간, 지금 살릴 수 있으면 느낌표
@@ -269,7 +284,7 @@ function drawToolMarks(tool) {
   if (tool.hp < max - 0.5 || tool === state.inspected) {
     drawBar(left + 16, top + 33, 26, tool.hp / max, tool.hurt > 0.5 ? BAR_COLORS.white : tool.hp > max * 0.35 ? BAR_COLORS.green : BAR_COLORS.red);
   }
-  if (rider && canEvolve(rider)) drawReady(left + 16 + (tool.def.boon ? BUILDING_SEAT.x : 0), top - (tool.def.boon ? 20 : 26));
+  if (rider && canEvolve(rider)) drawReady(left + 16 + (tool.def.boon ? BUILDING_SEAT.x : 0), overHead(rider, top + seatOf(tool), 12));
 }
 
 function canEvolve(unit) {
@@ -329,7 +344,8 @@ function drawRange() {
 // 자리를 고르는 동안에만 놓을 수 있는 칸을 나눠 밝히고, 가리킨 칸에는 미리 보여준다
 function drawPlacementHint(x, y) {
   const hovered = state.hover && state.hover.x === x && state.hover.y === y;
-  ctx.fillStyle = hovered ? "rgba(255, 230, 140, 0.6)" : "rgba(255, 230, 140, 0.25)";
+  const tint = crackAt(x, y) ? "255, 150, 90" : "255, 230, 140"; // 금 간 땅은 다른 색으로
+  ctx.fillStyle = `rgba(${tint}, ${hovered ? 0.6 : 0.25})`;
   ctx.fillRect(x * TILE + 1, y * TILE - LIFT_DOTS + 1, TILE - 2, TILE - 2);
   if (!hovered) return;
   const ghost = previewAt(x, y);
@@ -340,14 +356,21 @@ function drawPlacementHint(x, y) {
   drawDirection(statsFor(ghost).area, ghost.dir, x * TILE, topOf(ghost));
 }
 
-// 환생자를 놓는 동안에는 길을 밝힌다. 적이 나오는 곳에 가까워서 세울 수 없는 칸은 붉게 칠한다
+// 환생자를 놓는 동안에는 길을 밝힌다. 모든 입구의 적이 지나가는 칸은 더 밝다.
+// 적이 나오는 곳에 가까워서 세울 수 없는 칸은 붉게 칠한다
 function drawRoadHints() {
-  for (let at = 0; at <= STAGE.spawnGap; at++) {
-    const { x, y } = pointOnRoute(at);
-    put(x * TILE + 1, y * TILE + 1, "rgba(200, 40, 40, 0.45)", TILE - 2, TILE - 2);
-    for (let i = 0; i < 12; i++) for (const side of [i, 11 - i]) put(x * TILE + 10 + side, y * TILE + 8 + i, "rgba(255, 220, 210, 0.7)", 2, 1);
+  const { gates, spots } = currentMap();
+  for (const gate of gates) {
+    for (let step = 0; step <= STAGE.spawnGap; step++) {
+      const { x, y } = cellOnRoute(gate.start + step, gate);
+      put(x * TILE + 1, y * TILE + 1, "rgba(200, 40, 40, 0.45)", TILE - 2, TILE - 2);
+      for (let i = 0; i < 12; i++) for (const side of [i, 11 - i]) put(x * TILE + 10 + side, y * TILE + 8 + i, "rgba(255, 220, 210, 0.7)", 2, 1);
+    }
   }
-  for (const { x, y } of roadSpots) if (canPlace(x, y)) put(x * TILE + 1, y * TILE + 1, "rgba(125, 240, 221, 0.35)", TILE - 2, TILE - 2);
+  for (const spot of spots) {
+    const light = gates.every((gate) => passes(gate, spot)) ? 0.38 : 0.16;
+    if (canPlace(spot.x, spot.y)) put(spot.x * TILE + 1, spot.y * TILE + 1, `rgba(125, 240, 221, ${light})`, TILE - 2, TILE - 2);
+  }
 }
 
 function drawFrame(thing) {
@@ -364,7 +387,7 @@ function drawChoices() {
   const { boarding, moving } = state;
   if (boarding) (boarding.unit ? state.tools.filter((tool) => canRide(boarding.unit, tool)) : state.units.filter((unit) => canRide(unit, boarding.tool))).forEach(drawFrame);
   const home = moving?.tool && moving.thing.home;
-  if (home && !occupantAt(home.x, home.y)) drawFrame(home);
+  if (home && canPlace(home.x, home.y)) drawFrame(home);
 }
 
 // ---------- 적과 성 ----------
@@ -377,7 +400,7 @@ const HELD_SPOTS = [[0, 0], [3, -8], [3, 8], [9, -4], [9, 5], [13, 0]];
 // 막힌 적은 자리를 벌려 서고, 때릴 때는 환생자 쪽으로 몸을 내민다
 function leanOf(enemy) {
   if (!enemy.lean) return [0, 0];
-  const ahead = pointOnRoute(enemy.distance + 0.25);
+  const ahead = pointOnRoute(enemy.distance + 0.25, enemy.gate);
   const [dx, dy] = [(ahead.x - enemy.x) * 4, (ahead.y - enemy.y) * 4];
   const [back, side] = enemy.def.boss ? [14, 0] : HELD_SPOTS[enemy.slot % HELD_SPOTS.length]; // 덩치가 큰 보스는 더 물러선다
   const push = enemy.swing * 5 - back * enemy.lean;
@@ -436,9 +459,11 @@ function drawCastle([tileX, tileY]) {
 
 // 적이 가는 방향으로 흐르는 점선
 function drawRouteHint(time) {
-  for (let distance = (time * 0.4) % 0.5; distance < routeLength; distance += 0.5) {
-    const { x, y } = pointOnRoute(distance);
-    put(toDots(x) + 15, toDots(y) + 14, "rgba(110, 72, 40, 0.35)", 3, 3);
+  for (const gate of currentMap().gates) {
+    for (let distance = gate.start + ((time * 0.4) % 0.5); distance < gate.join; distance += 0.5) {
+      const { x, y } = pointOnRoute(distance, gate);
+      put(toDots(x) + 15, toDots(y) + 14, "rgba(110, 72, 40, 0.35)", 3, 3);
+    }
   }
 }
 
@@ -744,6 +769,26 @@ const EFFECTS = {
       fillPixelCircle(ctx, Math.round(x) - 2, Math.round(y) - 2, 3, 1, "#d0d3cf");
     } else drawBall(cx, cy, sx, sy, at, shot === "dark" ? FX_COLORS.dark : FX_COLORS.fire, 8);
   },
+  // 땅이 무너져 길이 날 때 튀는 흙덩이와 먼지
+  crumble({ cx, cy, t, x, y }) {
+    const spin = hash(x, y) * Math.PI * 2; // 칸마다 다르게 흩어진다
+    ctx.globalAlpha = 0.75 * (1 - t);
+    for (let i = 0; i < 7; i++) {
+      const angle = i * 2.4 + spin;
+      const reach = 6 + (i % 3) * 5 + t * 8;
+      fillPixelCircle(ctx, Math.round(cx + Math.cos(angle) * reach), Math.round(cy + 6 + Math.sin(angle) * reach * 0.6 - t * 10), Math.round(4 + (i % 3) * 2 + t * 4), 0.8, i % 2 ? "#d8b98a" : "#f3e2c0");
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 12; i++) {
+      const at = Math.min(1, t * 1.35);
+      if (at >= 1) break;
+      const angle = i * 2.4 + spin + 0.7;
+      const reach = (7 + (i % 4) * 5) * (0.4 + at);
+      const lift = Math.sin(at * Math.PI) * (12 + (i % 3) * 7);
+      const size = 2 + (i % 3);
+      put(cx + Math.cos(angle) * reach, cy + 8 + Math.sin(angle) * reach * 0.6 - lift, i % 4 === 0 ? "#6da548" : i % 2 ? "#8a6a48" : "#5a4024", size + 1, size);
+    }
+  },
   // 적이 환생자를 때리는 불똥
   clash({ cx, cy, t }) {
     drawSparks(cx, cy + 2, t, FX_COLORS.storm, 6, 13);
@@ -832,10 +877,11 @@ function draw(time) {
   ctx.imageSmoothingEnabled = false;
 
   // 바닥을 먼저, 그 위에 언덕과 적을 뒤쪽 줄부터 그려 앞뒤가 맞게 한다
-  const tiles = tilesOf(state.stage);
+  const { tiles } = currentMap();
+  const art = tileArt();
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
-      if (STAGE.tiles[y][x] !== "H") ctx.drawImage(tiles[y][x], x * TILE, y * TILE);
+      if (tiles[y][x] !== "H") ctx.drawImage(art[y][x], x * TILE, y * TILE);
     }
   }
   drawRouteHint(time);
@@ -845,8 +891,8 @@ function draw(time) {
 
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
-      if (STAGE.tiles[y][x] !== "H") continue;
-      ctx.drawImage(tiles[y][x], x * TILE, y * TILE - LIFT_DOTS);
+      if (tiles[y][x] !== "H") continue;
+      ctx.drawImage(art[y][x], x * TILE, y * TILE - LIFT_DOTS);
       if (chosen && canPlace(x, y)) drawPlacementHint(x, y);
     }
   }
@@ -872,7 +918,8 @@ function draw(time) {
 // 도트 하나가 화면 픽셀 정수 개가 되도록 캔버스 크기를 정한다
 function resize() {
   const width = canvas.clientWidth * (window.devicePixelRatio || 1);
-  const scale = Math.max(1, Math.ceil(width / (COLS * TILE)));
+  const scale = Math.max(2, Math.ceil(width / (COLS * TILE))); // 캐릭터 그림이 뭉개지지 않게 두 배 아래로는 줄이지 않는다
   canvas.width = COLS * TILE * scale;
   canvas.height = (ROWS + HEADROOM) * TILE * scale;
+  setArtScale(scale);
 }

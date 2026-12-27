@@ -47,7 +47,7 @@ const KINDS = {
 };
 
 const node = (name, traits, next = []) => ({ name, traits, next });
-// look: { cloth 옷 색, weapon 무기 }. finals는 5차 진화로, 그 갈래의 어느 4차에서든 고를 수 있다
+// look: { cloth 5차 진화 날개의 색(character-art.js의 WING_COLORS), weapon 무기의 움직임(WEAPON_SWINGS) }. finals는 5차 진화로, 그 갈래의 어느 4차에서든 고를 수 있다
 const branch = (name, traits, look, next, finals) => ({ name, traits, look, next, finals });
 
 const TREES = {
