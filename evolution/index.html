@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>디펜스 게임: 진화편</title>
+  <script>
+    // 파일을 하나라도 못 받으면 빈 화면이 되므로, 잠시 뒤에 페이지를 다시 연다 (다섯 번까지)
+    let missed = false;
+    addEventListener("error", ({ target }) => {
+      const tries = Number(sessionStorage.tries ?? 0);
+      if (missed || target === window || tries >= 5) return;
+      missed = true;
+      sessionStorage.tries = tries + 1;
+      setTimeout(() => location.reload(), 600);
+    }, true);
+    addEventListener("load", () => { if (!missed) sessionStorage.removeItem("tries"); });
+  </script>
+  <link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+  <main>
+    <header>
+      <p>스테이지 <strong id="stage">1</strong></p>
+      <p>남은 적 <strong id="remaining">0</strong></p>
+      <p>코인 <strong id="coins">0</strong></p>
+      <p>핵 <strong id="cores">0</strong></p>
+      <p>성 체력 <strong id="castle-hp"></strong></p>
+      <div class="controls">
+        <button id="book" type="button">진화표</button>
+        <button id="speed" type="button">1배속</button>
+        <button id="pause" type="button">일시정지</button>
+        <button id="start" type="button" class="primary">1스테이지 시작</button>
+      </div>
+    </header>
+    <div id="field">
+      <canvas id="board" role="img" aria-label="격자 맵. 적이 왼쪽 출현 지점에서 오른쪽 성으로 이동합니다."></canvas>
+      <div id="boss" hidden><span id="boss-name"></span><div class="track"><div id="boss-hp"></div></div></div>
+      <div id="banner" role="status" hidden></div>
+      <section id="panel" aria-label="캐릭터와 도구 관리" hidden>
+        <button id="panel-close" type="button" aria-label="닫기">✕</button>
+        <h2 id="panel-name"></h2>
+        <p id="panel-sub"></p>
+        <ul id="panel-stats"></ul>
+        <ul id="panel-traits" class="traits"></ul>
+        <div id="panel-buttons"></div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <p id="hint" role="status"></p>
+    <div id="roster" role="group" aria-label="캐릭터와 도구 선택"></div>
+    <section id="info" aria-label="고른 카드 설명" hidden></section>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-text"></p>
+    <div id="dialog-body"></div>
+    <div id="dialog-buttons"></div>
+  </dialog>
+  <!-- v는 파일을 고칠 때마다 하나씩 올린다. 브라우저에 남은 예전 파일이 새 파일과 섞이지 않게 한다 -->
+  <script src="stage.js?v=5"></script>
+  <script src="areas.js?v=5"></script>
+  <script src="characters.js?v=5"></script>
+  <script src="evolutions.js?v=5"></script>
+  <script src="tools.js?v=5"></script>
+  <script src="growth.js?v=5"></script>
+  <script src="enemies.js?v=5"></script>
+  <script src="pixels.js?v=5"></script>
+  <script src="scenery.js?v=5"></script>
+  <script src="character-art.js?v=5"></script>
+  <script src="monsters.js?v=5"></script>
+  <script src="tool-art.js?v=5"></script>
+  <script src="game.js?v=5"></script>
+  <script src="combat.js?v=5"></script>
+  <script src="draw.js?v=5"></script>
+  <script src="ui.js?v=5"></script>
+</body>
+</html>
