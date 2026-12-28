@@ -124,16 +124,18 @@ class Painter {
   toSprite(anchorX, groundY) {
     const sprite = makeCanvas(this.width, this.height);
     const c = sprite.getContext("2d");
-    let top = this.height;
+    let [top, bottom] = [this.height, 0];
     for (const [key, color] of this.pixels) {
       const y = Math.floor(key / this.width);
       top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
       c.fillStyle = color;
       c.fillRect(key % this.width, y, 1, 1);
     }
     sprite.anchor = Math.round(this.toX(anchorX));
     sprite.foot = Math.round(this.toY(groundY));
     sprite.tall = sprite.foot - top; // 발에서 머리끝까지
+    sprite.gap = Math.max(0, sprite.foot - bottom); // 떠 있으면 땅에서 떨어진 높이
     return sprite;
   }
 }

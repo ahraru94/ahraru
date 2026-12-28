@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
   "stage", "remaining", "coins", "cores", "castle-hp", "speed", "pause", "start", "field", "banner", "boss", "boss-name", "boss-hp",
-  "panel", "panel-name", "panel-sub", "panel-stats", "panel-traits", "panel-buttons", "panel-close",
+  "panel", "panel-name", "panel-sub", "panel-life", "panel-hp", "panel-hp-text", "panel-hp-next", "panel-care", "panel-stats", "panel-traits", "panel-buttons", "panel-close",
   "roster", "info", "hint", "dialog", "dialog-title", "dialog-text", "dialog-body", "dialog-buttons", "book",
 ].map((id) => [id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), $(id)]));
 
@@ -13,8 +13,8 @@ function element(tag, className, text) {
   return node;
 }
 
-function button(text, action, { primary = false, disabled = false } = {}) {
-  const node = element("button", primary ? "primary" : "", text);
+function button(text, action, { primary = false, disabled = false, wide = false } = {}) {
+  const node = element("button", [primary && "primary", wide && "wide"].filter(Boolean).join(" "), text);
   node.type = "button";
   node.disabled = disabled;
   node.addEventListener("click", action);
@@ -68,13 +68,13 @@ let infoKey = "";
 function infoStats(item, stats) {
   if (item.boon) {
     const boons = Object.entries(boonsFrom(thingOf(item))).map(([key, value]) => `${BOON_NAMES[key]}${boonNumber(value)}`);
-    return [...boons, `내구도 ${formatNumber(item.hp)}`];
+    return [...boons, `체력 ${formatNumber(item.hp)}`];
   }
   return [
     `공격력 ${formatNumber(stats.damage)}`,
     `공격 간격 ${seconds(stats.interval)}${item.isTool ? ` (태우면 ${seconds(item.attackInterval)})` : ""}`,
     `범위 ${areaText(stats.area)}`,
-    item.isTool ? `내구도 ${formatNumber(item.hp)}` : null,
+    item.isTool ? `체력 ${formatNumber(item.hp)}` : null,
     ...(item.road ? [`체력 ${formatNumber(stats.hp)}`, `막는 적 ${stats.hold}명`, `살리는 값 ${priceText(revivePrice(thingOf(item)))}부터`] : []),
   ].filter(Boolean);
 }
@@ -90,6 +90,7 @@ function infoFuture(item) {
 function updateInfo() {
   const item = state.selected;
   ui.info.hidden = !item;
+  document.body.classList.toggle("choosing", Boolean(item));
   if (!item) {
     infoKey = "";
     return;
@@ -120,14 +121,6 @@ function updateInfo() {
   );
   ui.info.replaceChildren(pictures, words);
   ui.info.scrollIntoView({ block: "nearest" });
-}
-
-// 맵 옆이 넓으면 그 자리에, 좁으면 선택창 아래에 놓는다. 어느 쪽이든 맵을 가리지 않는다
-function placeInfo() {
-  const room = (document.documentElement.clientWidth - ui.field.clientWidth) / 2;
-  const home = room >= 180 ? ui.field : ui.roster.parentElement;
-  if (ui.info.parentElement !== home) home.append(ui.info);
-  ui.info.classList.toggle("slim", room < 250 || ui.field.clientHeight < 420); // 자리가 좁으면 글자를 줄인다
 }
 
 // 공격 범위의 모양을 작게 그린 그림. 밝은 점이 캐릭터가 선 곳이고, 앞쪽만 때리면 오른쪽을 보고 있다
@@ -175,9 +168,8 @@ function moveHint(area, road) {
   return best && best.road > road * 1.5 + 0.5 ? ` (옮기면 ${tilesText(best.road)})` : "";
 }
 
-function priceText({ coins, cores }) {
-  return `${formatNumber(coins)}코인${cores ? ` +\u00a0핵\u00a0${cores}개` : ""}`; // 좁으면 핵 앞에서 줄을 바꾼다
-}
+const priceText = ({ coins, cores }) => `${formatNumber(coins)}코인${cores ? ` + 핵 ${cores}개` : ""}`;
+const shortPrice = ({ coins, cores }) => `${formatNumber(coins)}코인${cores ? ` 핵${cores}` : ""}`; // 좁은 버튼에 적는 값
 
 // 지금 가진 코인으로 몇 레벨을 올릴 수 있고 모두 얼마인지
 function levelsAffordable(thing) {
@@ -197,9 +189,7 @@ function levelsAffordable(thing) {
 function fightLines(now, next, isTool) {
   return [
     statLine("전투력", formatNumber(powerOf(now, isTool)), next ? formatNumber(powerOf(next, isTool)) : undefined),
-    statLine("공격력", formatNumber(now.damage), next ? formatNumber(next.damage) : undefined),
-    `공격 간격 ${seconds(now.interval)}`,
-    `범위 ${areaText(now.area)}`,
+    `${statLine("공격력", formatNumber(now.damage), next ? formatNumber(next.damage) : undefined)} · ${seconds(now.interval)}마다`,
   ];
 }
 
@@ -219,10 +209,20 @@ function guardLine({ x, y }) {
 
 function roadLine(thing, { area }) {
   const road = roadIn(area, thing.x, thing.y, thing.dir);
-  return `닿는 길 ${tilesText(road)}${moveHint(area, road)}`;
+  return `범위 ${area.reach}칸 · 닿는 길 ${tilesText(road)}${moveHint(area, road)}`;
 }
 
-const lifeLine = (thing) => `${formatNumber(Math.max(0, thing.hp))} / ${formatNumber(maxHpOf(thing))}`;
+// 힐러나 장인이 지금 자리에서 1초에 채워 주는 체력. seat는 타고 있는 도구
+function careLine(unit, seat) {
+  const helper = { unit, s: statsOf(unit) };
+  const { heal, cure = 0, range } = helper.s;
+  if (!heal) return null;
+  const near = [...state.units, ...state.tools].filter((thing) => thing.hp > 0 && thing !== seat && (thing.def ? heal : cure) > 0 && reaches(helper, thing));
+  if (near.length === 0) return seat ? null : `둘레 ${tilesText(range)} 안에 고칠 ${cure ? "도구나 환생자가" : "도구가"} 없어요`;
+  const list = near.slice(0, 3).map((thing) => `${thing.def?.name ?? "환생자"} +${formatNumber(maxHpOf(thing) * (thing.def ? heal : cure))}`);
+  return element("li", "care", `초당 채우는 체력: ${list.join(", ")}${near.length > 3 ? ` 외 ${near.length - 3}개` : ""}`);
+}
+
 const boonNumber = (value) => `${tenth(value * 100)}%`;
 const boonText = (tool) => Object.entries(boonsFrom(tool)).map(([key, value]) => BOON_NAMES[key] + boonNumber(value)).join(", ");
 // 건물에 들어갈 수 있는 캐릭터의 이름
@@ -232,18 +232,15 @@ function unitLines(unit, now, next) {
   if (unit.character.road) {
     return [
       ...fightLines(now, next),
-      `체력 ${lifeLine(unit)}${next ? ` → ${formatNumber(next.hp)}` : ""}`,
       `한 번에 막는 적 ${now.hold}명`,
       guardLine(unit),
-      kindText(now),
       unit.tier < unit.character.lives.length - 1 ? `다음 환생: ${nextLife(unit).name}` : "더 환생하지 않는 최종 형태",
     ];
   }
   return [
     ...fightLines(now, next),
-    roadLine(unit, now),
-    helpsOthers(now) ? `동료를 돕는 범위 둘레 ${tilesText(now.range)}` : null,
-    kindText(now),
+    roadLine(unit, now) + (helpsOthers(now) && now.range !== now.area.reach ? ` · 돕는 범위 ${tilesText(now.range)}` : ""),
+    careLine(unit),
     crackLine(unit),
   ];
 }
@@ -265,9 +262,7 @@ function toolLines(tool, now, next) {
   return [
     ...fightLines(now, next, true),
     roadLine(tool, now),
-    `내구도 ${lifeLine(tool)}`,
-    kindText(now),
-    tool.rider ? `탑승 효과: ${RIDERS[tool.rider.character.id].label}` : null,
+    tool.rider ? careLine(tool.rider, tool) : null,
     crackLine(tool),
   ];
 }
@@ -281,19 +276,18 @@ function buildingLines(tool, now, next) {
     `${CHARACTERS.filter((c) => def.fits.includes(c.id)).map((c) => c.name).join("·")} ${helped}명${rider ? ` (힘 ${RIDER_BOON}배)` : "에게 주는 힘"}`,
     ...Object.entries(boons).map(([key, value]) => `${BOON_NAMES[key]}${boonNumber(value)}${better ? ` → ${boonNumber(better[key])}` : ""}`),
     rider ? null : `${withParticle(guestNames(def), "을", "를")} 넣으면 힘이 ${RIDER_BOON}배`,
-    `내구도 ${lifeLine(tool)}`,
-    ...(rider ? [`${unitName(rider)} 전투력 ${formatNumber(powerOf(now))}`, roadLine(tool, now)] : []),
+    ...(rider ? [`${unitName(rider)} 전투력 ${formatNumber(powerOf(now))}`, roadLine(tool, now), careLine(rider, tool)] : []),
     crackLine(tool),
   ];
 }
 
 function levelButtons(thing) {
   const evolution = pendingEvolution(thing);
-  if (evolution) return [button(`${evolution.tier}차 진화하기\n${priceText(evolution)}`, () => openEvolution(thing), { primary: true })];
+  if (evolution) return [button(`${evolution.tier}차 진화하기\n${priceText(evolution)}`, () => openEvolution(thing), { primary: true, wide: true })];
   if (thing.level >= MAX_LEVEL) return [button("최고 레벨", () => {}, { disabled: true })];
   const { count, price } = levelsAffordable(thing);
-  const list = [button(`레벨 업\n${priceText(levelPrice(thing))}`, () => levelUp(thing), { primary: true, disabled: count === 0 })];
-  if (count > 1) list.push(button(`한 번에 +${count}레벨\n${priceText(price)}`, () => levelUp(thing, count)));
+  const list = [button(`레벨 업\n${shortPrice(levelPrice(thing))}`, () => levelUp(thing), { primary: true, disabled: count === 0 })];
+  if (count > 1) list.push(button(`+${count}레벨 업\n${shortPrice(price)}`, () => levelUp(thing, count)));
   return list;
 }
 
@@ -307,7 +301,7 @@ function riderButtons(tool) {
   const step = pendingEvolution(rider);
   const list = [];
   if (step) list.push(button(`${name} ${step.tier}차 진화`, () => openEvolution(rider)));
-  else if (rider.level < MAX_LEVEL) list.push(button(`${name} 레벨 업\n${priceText(levelPrice(rider))}`, () => levelUp(rider), { disabled: levelsAffordable(rider).count === 0 }));
+  else if (rider.level < MAX_LEVEL) list.push(button(`${name} 레벨 업\n${shortPrice(levelPrice(rider))}`, () => levelUp(rider), { disabled: levelsAffordable(rider).count === 0 }));
   list.push(button(`${name} 내리기`, () => startMoving(rider, tool)));
   return list;
 }
@@ -325,8 +319,8 @@ function reviveButtons(unit) {
   const list = [];
   if (isDown(unit)) {
     list.push(unit.booked
-      ? button(`${Math.ceil(unit.wait)}초 뒤에\n살아나요`, () => {}, { disabled: true })
-      : button(`${unit.wait > 0 ? "미리 값 내기" : "살리기"}\n${priceText(price)}`, () => bookRevival(unit), { primary: true, disabled: !canAfford(price) }));
+      ? button(`${Math.ceil(unit.wait)}초 뒤에\n살아나요`, () => {}, { disabled: true, wide: true })
+      : button(`${unit.wait > 0 ? "미리 값 내기" : "살리기"}\n${priceText(price)}`, () => bookRevival(unit), { primary: true, disabled: !canAfford(price), wide: true }));
   }
   list.push(button(`저절로 살리기\n${unit.auto ? "켜짐" : "꺼짐"}`, () => {
     unit.auto = !unit.auto;
@@ -347,7 +341,7 @@ function panelButtons(thing, area) {
   if (fix > 0) list.push(button(`수리 ${formatNumber(fix)}코인`, () => repair(thing), { primary: thing.broken, disabled: state.coins < fix }));
   if (isAimed(area)) list.push(button(`방향 돌리기\n지금 ${DIRECTION_NAMES[thing.dir]}`, turn));
   if (!down) list.push(button(state.running ? "자리 옮기기\n전투 뒤에" : "자리 옮기기", () => startMoving(thing), { disabled: state.running }));
-  list.push(button(`팔기 +${formatNumber(Math.floor(thing.spent * SELL_RATE))}코인`, () => sell(thing)));
+  list.push(button(`팔기\n+${formatNumber(Math.floor(thing.spent * SELL_RATE))}코인`, () => sell(thing)));
   return list;
 }
 
@@ -361,6 +355,19 @@ function panelSub(thing) {
   }
   const step = thing.character.lives ? (tier === 0 ? "환생 전" : `${tier}번 환생`) : tier === 0 ? "진화 전" : `${tier}차 진화`;
   return `${level} · ${step} · ${thing.kills}명 처치`;
+}
+
+// 체력 막대와 숫자. 체력이 없는 캐릭터와 무덤에는 없다. max는 가득 찼을 때, next는 레벨이 오르면 달라지는 값
+function updateLife(thing, max, next) {
+  ui.panelLife.hidden = max === 0 || isDown(thing);
+  if (ui.panelLife.hidden) return;
+  const ratio = thing.hp / max;
+  ui.panelHp.style.width = `${Math.min(1, ratio) * 100}%`;
+  ui.panelHp.classList.toggle("low", ratio <= 0.35);
+  setText(ui.panelHpText, `체력 ${formatNumber(thing.hp)} / ${formatNumber(max)}`);
+  setText(ui.panelHpNext, next ? `→ ${formatNumber(next)}` : "");
+  const care = thing.broken ? 0 : max * careFor(thing);
+  setText(ui.panelCare, care > 0 ? `초당 +${formatNumber(care)}` : "");
 }
 
 function updatePanel() {
@@ -385,10 +392,17 @@ function updatePanel() {
   const lines = down ? graveLines(thing) : def?.boon ? buildingLines(thing, now, next) : def ? toolLines(thing, now, next) : unitLines(thing, now, next);
   // 건물에서 힘을 받는 캐릭터는 그 힘도 보여준다
   const helpers = def ? [] : state.tools.filter((tool) => tool.def.boon && !tool.broken && tool.def.fits.includes(thing.character.id));
+  const traits = [
+    ...(def?.boon && !rider ? [] : [kindText(now), ...traitTexts(now)]),
+    ...(rider && !def.boon ? [`탑승 효과: ${RIDERS[rider.character.id].label}`] : []),
+    ...helpers.map((tool) => `${tool.def.name}: ${boonText(tool)}`),
+  ];
   setText(ui.panelName, down ? "쓰러진 환생자" : def ? def.name : unitName(thing));
-  setText(ui.panelSub, panelSub(thing));
-  ui.panelStats.replaceChildren(...lines.filter(Boolean).map((text) => element("li", "", text)));
-  ui.panelTraits.replaceChildren(...[...(def?.boon ? [] : traitTexts(now)), ...helpers.map((tool) => `${tool.def.name}: ${boonText(tool)}`)].map((text) => element("li", "", text)));
+  setText(ui.panelSub, state.boarding ? hintText() : panelSub(thing));
+  ui.panelSub.classList.toggle("asking", state.boarding !== null); // 태울 상대를 고르는 중에는 안내 글이 보인다
+  updateLife(thing, maxHpOf(thing), next && maxHpOf({ ...thing, level: thing.level + 1 }));
+  ui.panelStats.replaceChildren(...lines.filter(Boolean).map((line) => (typeof line === "string" ? element("li", "", line) : line)));
+  ui.panelTraits.replaceChildren(...traits.map((text) => element("li", "", text)));
 
   // 버튼은 글자가 바뀔 때만 새로 만든다. 누르는 도중에 사라지면 눌리지 않기 때문이다
   const buttons = panelButtons(thing, now.area);
@@ -397,21 +411,6 @@ function updatePanel() {
     buttonsKey = shown;
     ui.panelButtons.replaceChildren(...buttons);
   }
-  placePanel(thing);
-}
-
-// 캐릭터의 옆에 띄운다. 앞쪽 범위가 가려지지 않도록 보는 쪽의 반대편을 먼저 고른다. 맵을 벗어나지 않는다
-function placePanel(thing) {
-  const { x, y } = thing;
-  const unit = ui.field.clientWidth / COLS;
-  const { offsetWidth: width, offsetHeight: height } = ui.panel;
-  const right = (x + 1.15) * unit;
-  const left = (x - 0.15) * unit - width;
-  const [rightFits, leftFits] = [right + width <= ui.field.clientWidth, left >= 0];
-  const facesRight = thing.dir === 0 && isAimed(statsFor(thing).area);
-  const top = (y + HEADROOM + 0.4) * unit - height / 2;
-  ui.panel.style.left = `${Math.max(0, rightFits && !(facesRight && leftFits) ? right : left)}px`;
-  ui.panel.style.top = `${Math.max(0, Math.min(ui.field.clientHeight - height, top))}px`;
 }
 
 function startBoarding(target) {
@@ -663,7 +662,8 @@ function hintText() {
 
 function updateUi() {
   const lost = state.castleHp === 0;
-  setText(ui.stage, state.endless ? `${state.stage} (무한)` : `${state.stage} / ${STAGE.lastStage}`);
+  document.body.classList.toggle("moving", state.moving !== null);
+  setText(ui.stage, `${state.stage} / ${state.endless ? "∞" : STAGE.lastStage}`);
   setText(ui.remaining, state.queue.length + state.enemies.length);
   setText(ui.castleHp, `${state.castleHp} / ${castleMax()}`);
   setText(ui.coins, formatNumber(state.coins));
@@ -720,7 +720,7 @@ ui.speed.addEventListener("click", () => {
   updateUi();
 });
 ui.book.addEventListener("click", () => openBook());
-ui.panelClose.addEventListener("click", () => inspect(null));
+ui.panelClose.addEventListener("click", () => selectCard(null));
 ui.dialog.addEventListener("cancel", (event) => {
   event.preventDefault();
   if (!dialogLocked) closeDialog();
@@ -736,11 +736,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") selectCard(null);
   if (event.code === "KeyR" && !event.ctrlKey && !event.metaKey) turn();
 });
-window.addEventListener("resize", () => {
-  resize();
-  placeInfo();
-  if (state.inspected) placePanel(state.inspected);
-});
+window.addEventListener("resize", resize);
 // 준비 중에 창을 닫아도 배치가 남도록 한다
 window.addEventListener("pagehide", () => {
   if (!state.running && !state.dialog && state.castleHp > 0) saveGame();
@@ -761,7 +757,6 @@ function frame(now) {
 buildRoster();
 prepareStage(1);
 resize();
-placeInfo();
 updateUi();
 requestAnimationFrame(frame);
 

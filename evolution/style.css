@@ -1,13 +1,18 @@
 * { box-sizing: border-box; }
 
-/* 선택창은 넓은 화면에서 한 줄, 좁은 화면에서 캐릭터 한 줄과 도구 한 줄이다.
-   --card 카드의 폭(스크롤 막대가 생겨도 줄이 바뀌지 않게 조금 남긴다), --around 맵을 뺀 나머지(위쪽 글자와 아래 선택창)의 높이 */
+/* 화면의 뼈대. 맵 아래에 창 자리(#desk)와 선택창(#roster)이 나란히 있고, 좁은 화면에서는 위아래로 놓인다.
+   --columns 선택창 한 줄의 카드 수, --desk 창 자리와 선택창의 높이, --card 카드의 폭,
+   --around 맵을 뺀 나머지의 높이, --map 맵의 폭(화면 높이에 맵 전체가 들어오도록 제한한다) */
 :root {
-  --card: min(80px, (100vw - 120px) / 17);
-  --around: 262px;
+  --columns: 9;
+  --desk: clamp(168px, 28vh, 216px);
+  --card: min((53vw - 70px) / 9, (var(--desk) - 13px) / 3.05);
+  --around: calc(var(--desk) + 84px);
+  --map: max(300px, min(100vw - 24px, 1400px, (100vh - var(--around)) * 1.5556));
 }
-@media (max-width: 1100px) {
-  :root { --card: min(66px, (100vw - 72px) / 9); --around: 362px; }
+/* 조금 좁으면 카드를 여섯 장씩 세 줄로 쌓는다. 위쪽 글자와 버튼도 두 줄이 된다 */
+@media (max-width: 1010px) {
+  :root { --columns: 6; --desk: 252px; --card: 50px; --around: calc(var(--desk) + 130px); }
 }
 
 body {
@@ -22,31 +27,30 @@ body {
   word-break: keep-all; /* 낱말 가운데에서 줄이 바뀌지 않게 한다 */
 }
 
-main {
-  /* 화면 높이에 맵 전체가 들어오도록 폭을 제한한다 */
-  width: min(100vw - 24px, 1400px, (100vh - var(--around)) * 1.5556);
-  min-width: 300px;
-  margin: auto 0;
-}
+main { width: min(100vw - 24px, 1400px); margin: auto 0; }
 
+/* 위쪽 글자와 버튼은 맵보다 넓게 펴서 한 줄로 놓는다 */
 header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 24px;
-  padding: 8px 0;
+  gap: 6px 14px;
+  width: max(var(--map), min(100%, 1040px));
+  margin: 0 auto;
+  padding: 6px 0;
 }
 
-header p { margin: 0; color: #b9c2b4; }
+header p { margin: 0; color: #b9c2b4; font-size: 0.9rem; white-space: nowrap; }
 
 header strong {
-  margin-left: 4px;
+  margin-left: 3px;
   color: #f1ead9;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-variant-numeric: tabular-nums;
 }
 
-.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.controls button { padding: 0 11px; }
 
 button {
   min-height: 44px;
@@ -64,7 +68,7 @@ button:hover:not(:disabled) { background: #384d4f; }
 button:focus-visible { outline: 3px solid #f3c35b; outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: default; }
 
-#start { min-width: 172px; font-variant-numeric: tabular-nums; }
+#start { min-width: 168px; font-variant-numeric: tabular-nums; }
 
 .primary { border-color: #f3c35b; background: #f3c35b; color: #2a2210; font-weight: 700; }
 .primary:hover:not(:disabled) { background: #ffd67a; }
@@ -72,7 +76,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 #board { display: block; width: 100%; }
 #board.placing, #board.over-unit { cursor: pointer; }
 
-#field { position: relative; }
+#field { position: relative; width: var(--map); margin: 0 auto; }
 
 /* 보스 체력과 알림 띠는 맵 위쪽 가운데에 뜬다 */
 #boss {
@@ -107,24 +111,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 #banner strong { color: #f3c35b; }
 #banner span { font-size: 1.35rem; font-weight: 700; }
 
-/* 누른 캐릭터 옆에 뜨는 창. 위치는 ui.js가 정한다 */
-#panel {
-  position: absolute;
-  width: 272px;
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 12px;
-  border: 1px solid #f3c35b;
-  border-radius: 8px;
-  background: #1d2a2c;
-}
-#panel h2 { margin: 0 36px 2px 0; font-size: 1.05rem; }
-#panel p { margin: 0 0 8px; color: #b9c2b4; font-size: 0.85rem; }
-#panel-stats { margin: 0 0 8px; padding: 0; list-style: none; font-size: 0.88rem; line-height: 1.55; }
-#panel-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-#panel-buttons button { min-height: 44px; padding: 4px 6px; font-size: 0.9rem; line-height: 1.3; white-space: pre-line; }
-#panel-close { position: absolute; top: 0; right: 0; width: 44px; padding: 0; border: 0; background: none; }
-
 .traits { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; }
 .traits li { padding: 2px 7px; border-radius: 4px; background: #34484a; font-size: 0.8rem; }
 
@@ -132,24 +118,72 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 footer {
   display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  gap: 14px;
   width: 100%;
   margin-top: 8px;
-  padding: 8px 12px 10px;
+  padding: 9px 12px;
   background: #141d1e;
 }
-footer p { margin: 0; min-height: 1.5em; color: #b9c2b4; text-align: center; }
 
-#roster, .group { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-#roster { gap: 6px 14px; }
+/* 창 자리. 높이가 늘 같아서 창이 바뀌어도 맵과 선택창이 움직이지 않는다 */
+#desk {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 760px;
+  height: var(--desk);
+  border: 1px solid #56696a;
+  border-radius: 8px;
+  background: #1d2a2c;
+}
+:is(.choosing, .inspecting, .moving) #desk { border-color: #f3c35b; }
+#hint { margin: auto; padding: 8px 16px; color: #d3dacd; line-height: 1.6; text-align: center; }
+.choosing #hint { margin: 0; padding: 8px 12px 0; color: #f3c35b; font-size: 0.9rem; font-weight: 700; line-height: 1.4; text-align: left; }
+.inspecting #hint { display: none; }
+
+/* 누른 캐릭터나 도구의 창: 버튼은 오른쪽에 있고, 글은 왼쪽에서 시작해 버튼 아래까지 이어진다 */
+#panel {
+  flex: 1;
+  min-height: 0;
+  padding: 7px 8px 0 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #56696a transparent;
+}
+#panel h2 { display: inline; margin: 0 6px 0 0; font-size: 1.02rem; }
+#panel p { display: inline; margin: 0; color: #b9c2b4; font-size: 0.78rem; }
+#panel p.asking { color: #f3c35b; font-weight: 700; }
+/* 창의 오른쪽 위 모서리에 걸친 동그란 단추. 보이는 것보다 조금 넓게 눌린다 */
+#panel-close { position: absolute; top: -9px; right: -12px; display: none; width: 26px; min-height: 26px; padding: 0; border-color: #f3c35b; border-radius: 50%; font-size: 0.75rem; }
+#panel-close::before { content: ""; position: absolute; inset: -8px; }
+:is(.choosing, .inspecting, .moving) #panel-close { display: block; }
+/* 체력 막대. 숫자는 막대 안에 적는다 */
+#panel-life { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: 3px 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#panel-life .track { position: relative; flex: 1; min-width: 118px; max-width: 220px; height: 20px; border: 2px solid #1d1518; border-radius: 3px; background: #4a3a3c; }
+#panel-hp { height: 100%; background: linear-gradient(#83c95a 60%, #5fa045 60%); }
+#panel-hp.low { background: linear-gradient(#ec5f45 60%, #b8402f 60%); }
+#panel-hp-text { position: absolute; inset: 0; line-height: 16px; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#panel-care { color: #a8f07c; font-weight: 700; }
+#panel-stats { margin: 2px 0; padding: 0; list-style: none; font-size: 0.8rem; line-height: 1.42; }
+#panel-stats .care { color: #a8f07c; }
+#panel-traits { display: block; margin: 0; line-height: 20px; }
+#panel-traits li { display: inline-block; margin-right: 3px; padding: 0 6px; font-size: 0.75rem; line-height: 17px; }
+#panel-buttons { float: right; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: calc((var(--desk) - 32px) / 4); gap: 5px; width: clamp(200px, 42%, 236px); margin: 0 0 4px 10px; }
+#panel-buttons button { min-height: 0; padding: 0 4px; font-size: 0.8rem; line-height: 1.25; white-space: pre-line; }
+#panel-buttons .wide { grid-column: span 2; }
+
+#roster { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; width: calc(var(--card) * var(--columns) + 4px * (var(--columns) - 1)); height: var(--desk); }
+.group { flex: 1; display: flex; justify-content: center; gap: 4px; }
 
 .card {
   display: grid;
+  align-content: center;
   justify-items: center;
   width: var(--card);
-  padding: 2px 0 5px;
+  padding: 0;
   font-size: min(0.9rem, var(--card) * 0.225);
   line-height: 1.35;
 }
@@ -164,49 +198,21 @@ footer p { margin: 0; min-height: 1.5em; color: #b9c2b4; text-align: center; }
 .card.locked[aria-pressed="true"] { opacity: 0.8; }
 .card[aria-pressed="true"] { border-color: #f3c35b; background: #4a4630; box-shadow: 0 0 0 1px #f3c35b; }
 
-/* 고른 카드의 설명 칸. 맵 옆이 넓으면 그 자리에, 좁으면 선택창 아래에 납작하게 놓는다 (ui.js의 placeInfo) */
-#info { border: 1px solid #f3c35b; border-radius: 8px; background: #1d2a2c; }
-#info h2 { margin: 0; color: #f3c35b; font-size: 1.05rem; }
-#info p { min-height: 0; margin: 0; color: inherit; text-align: left; }
+/* 고른 카드의 설명 */
+#info { flex: 1; display: flex; align-items: center; gap: 14px; min-height: 0; padding: 2px 12px 8px; font-size: 0.82rem; line-height: 1.5; }
+#info .words { flex: 1; max-height: 100%; }
+#info .pictures { flex-direction: column; gap: 8px; }
+#info h2 { display: inline; margin: 0 8px 0 0; color: #f3c35b; font-size: 0.95rem; }
+#info p { margin: 0; }
+#info .about { display: inline; }
 #info ul { margin: 0; padding: 0; list-style: none; }
+#info .traits { display: block; }
+#info li { display: inline-block; padding: 0; background: none; font-size: inherit; }
+#info li:not(:last-child)::after { content: "·"; margin: 0 5px; }
 #info canvas { flex: none; width: 60px; height: 55px; }
 #info canvas.area { width: 84px; height: 56px; }
 #info .tip { color: #f0dba4; }
 #info .future { color: #b9c2b4; }
-
-#field > #info {
-  position: absolute;
-  right: calc(100% + 12px);
-  bottom: 0;
-  width: min(272px, (100vw - 100%) / 2 - 24px);
-  max-height: 100%;
-  overflow: hidden auto;
-  padding: 12px;
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
-#field > #info.slim { padding: 10px; font-size: 0.8rem; line-height: 1.45; }
-#field > #info.slim .future { display: none; }
-#field > #info .words { display: grid; gap: 6px; margin-top: 4px; }
-#field > #info .traits { display: flex; }
-
-footer > #info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: min(100%, 720px);
-  padding: 5px 12px;
-  font-size: 0.8rem;
-  line-height: 1.42;
-}
-footer > #info .words { flex: 1; }
-footer > #info .pictures { order: 1; }
-footer > #info .pictures canvas:not(.area), footer > #info .future { display: none; }
-footer > #info h2, footer > #info .about { display: inline; }
-footer > #info h2 { margin-right: 8px; font-size: 0.92rem; }
-footer > #info .traits { display: block; }
-footer > #info li { display: inline-block; padding: 0; background: none; font-size: inherit; }
-footer > #info li:not(:last-child)::after { content: "·"; margin: 0 5px; }
 
 /* 진화 선택, 진화표, 이어하기 창 */
 dialog {
@@ -254,31 +260,52 @@ dialog > p { margin: 0 0 16px; color: #b9c2b4; line-height: 1.6; }
 .tabs button { min-height: 38px; padding: 0 12px; }
 .tabs button[aria-pressed="true"] { border-color: #f3c35b; background: #4a4630; }
 
-/* 좁은 화면에서는 관리 창이 맵을 가리지 않도록 맵 아래, 캐릭터 선택창 자리에 놓는다 */
-@media (max-width: 700px) {
-  :root { --around: 330px; }
+/* 낮고 넓은 화면에서는 버튼을 세 줄로 놓는다 */
+@media (min-width: 1250px) and (max-height: 720px) {
+  #panel-buttons { grid-template-columns: repeat(3, 1fr); grid-auto-rows: calc((var(--desk) - 27px) / 3); width: 340px; }
+}
+/* 카드를 캐릭터와 도구로 나누지 않고 이어서 쌓는다 */
+@media (max-width: 1010px) {
   main { margin: 0 auto; }
-  header { gap: 4px 14px; padding: 6px 0; }
+  .controls { margin-left: 0; }
+  #roster { flex-flow: row wrap; align-content: stretch; gap: 4px; }
+  .group { display: contents; }
+}
+/* 좁은 화면에서는 위에서부터 안내 글, 선택창, 고른 카드의 설명을 놓는다. 누른 캐릭터의 창은 선택창이 있던 자리에 나온다 */
+@media (max-width: 760px) {
+  :root { --columns: 9; --card: min(60px, (100vw - 72px) / 9); --around: 408px; }
+  header { gap: 4px 14px; }
   header p { font-size: 0.85rem; }
   header strong { font-size: 1.05rem; }
-  .controls { width: 100%; margin-left: 0; }
+  .controls { width: 100%; }
   .controls button { flex: 1 1 auto; min-height: 40px; padding: 0 8px; }
   #start { min-width: 160px; }
-  #panel { position: static; width: 100%; max-height: none; margin-top: 6px; }
-  #panel-close { position: static; float: right; margin: -8px -8px 0 0; }
-  .inspecting footer { display: none; }
-  footer { margin-top: 4px; padding: 4px 12px 6px; }
+  footer { position: relative; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; padding: 4px 12px 6px; }
+  #desk { display: contents; }
+  #panel-close { top: -4px; right: max(4px, (100% - 728px) / 2); width: 32px; min-height: 32px; font-size: 0.9rem; }
+  #panel-close::before { inset: -3px; }
+  .choosing #panel-close { display: none; } /* 카드가 보이니 카드를 한 번 더 누르면 된다 */
+  #hint, .choosing #hint { order: 1; margin: 0; padding: 0; min-height: 1.5em; color: #b9c2b4; font-size: 1rem; font-weight: 400; line-height: 1.5; text-align: center; }
+  #roster { order: 2; flex-flow: column; width: auto; height: auto; }
+  .group { display: flex; }
+  .card { padding: 2px 0 5px; }
+  .inspecting #roster { display: none; }
+  #info, #panel { flex: none; order: 3; width: min(100%, 720px); border: 1px solid #f3c35b; border-radius: 8px; background: #1d2a2c; }
+  #info { padding: 5px 12px; font-size: 0.8rem; line-height: 1.42; }
+  #info .pictures { order: 1; }
+  #info .pictures canvas:not(.area), #info .future { display: none; }
+  #panel { margin-top: 8px; padding: 18px 12px 10px; }
+  #panel-buttons { grid-auto-rows: auto; gap: 6px; width: 53%; margin-bottom: 0; }
+  #panel-buttons button { min-height: 44px; padding: 4px 6px; font-size: 0.9rem; }
+}
+@media (max-width: 700px) {
+  :root { --around: 330px; }
 }
 /* 전화기에서는 카드가 너무 작아지지 않게 한 줄에 여섯 장씩 이어서 놓는다 */
 @media (max-width: 479px) {
-  :root { --card: calc((100vw - 62px) / 6); }
-  #roster { gap: 4px; }
+  :root { --columns: 6; --card: calc((100vw - 62px) / 6); }
+  #roster { flex-flow: row wrap; width: calc(100vw - 24px); gap: 4px; }
   .group { display: contents; }
-}
-@media (min-width: 480px) and (max-width: 700px) {
-  #panel { display: grid; grid-template-columns: 1fr 1.15fr; grid-template-rows: auto auto auto 1fr; column-gap: 12px; padding: 10px 12px; }
-  #panel-close { grid-area: 1 / 2; justify-self: end; min-height: 32px; height: 32px; margin-top: -6px; }
-  #panel h2 { margin: 0; }
-  #panel-stats { margin-bottom: 6px; line-height: 1.45; }
-  #panel-buttons { grid-area: 2 / 2 / 5 / 3; align-content: start; }
+  #panel { display: flex; flex-direction: column; }
+  #panel-buttons { order: 1; width: 100%; margin: 8px 0 0; }
 }

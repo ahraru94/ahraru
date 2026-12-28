@@ -185,7 +185,7 @@ function toolMaxHp(tool) {
   return Math.round(tool.def.hp * TOOL_HP_GROWTH ** (tool.level - 1));
 }
 
-// 도구의 내구도나 환생자의 체력이 가득 찼을 때의 값. 체력이 없는 캐릭터는 0
+// 도구나 환생자의 체력이 가득 찼을 때의 값. 체력이 없는 캐릭터는 0
 const maxHpOf = (thing) => (thing.def ? toolMaxHp(thing) : statsOf(thing).hp ?? 0);
 
 // ---------- 레벨 업, 진화, 부활 비용 ----------
@@ -267,8 +267,8 @@ function traitTexts(s) {
   if (s.aura) list.push(`동료 공격력 +${percent(s.aura)}`);
   if (s.haste) list.push(`동료 공격 속도 +${percent(s.haste)}`);
   if (s.rig) list.push(`도구 공격력 +${percent(s.rig)}`);
-  if (s.cure) list.push(`캐릭터 치료 초당 ${tenth(s.cure * 100)}%`);
-  if (s.heal || s.repair) list.push(`도구 수리 초당 ${percent(Math.max(s.heal ?? 0, s.repair ?? 0))}`);
+  if (s.cure) list.push(`캐릭터 치료 초당 체력 ${tenth(s.cure * 100)}%`);
+  if (s.heal || s.repair) list.push(`도구 수리 초당 체력 ${percent(Math.max(s.heal ?? 0, s.repair ?? 0))}`);
   if (s.castle) list.push(`성 최대 체력 +${s.castle}`);
   if (s.grow) list.push(`처치할 때마다 공격력 +${Math.round(s.grow * 1000) / 10}%`);
   return list;

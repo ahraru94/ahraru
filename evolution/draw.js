@@ -392,8 +392,6 @@ function drawChoices() {
 
 // ---------- 적과 성 ----------
 
-const DOT_COLORS = { burn: "#ff8a3a", poison: "#8fe04a", bleed: "#ff4a5a" };
-
 // 환생자에게 막힌 적이 벌려 서는 자리: [뒤로 물러난 거리, 길 옆으로 벗어난 거리] (도트)
 const HELD_SPOTS = [[0, 0], [3, -8], [3, 8], [9, -4], [9, 5], [13, 0]];
 
@@ -417,18 +415,21 @@ function drawEnemy(enemy) {
   const half = Math.round(10 * (def.size ?? 1));
   drawShadow(footX, footY - 1, half);
   if (def.boss && enemy.haste > 1) drawPixelRing(footX, footY - 1, half + 4, "#ff5a3a", { squash: 0.35, size: 2, step: 3 });
+  // 지속 피해의 표시는 몸의 앞뒤에 그린다. 여러 가지에 당하고 있으면 몸의 색이 번갈아 바뀐다
+  const now = performance.now();
+  const signs = signsOf(enemy);
+  const spot = { x: footX, y: footY - frame.gap, half, tall: frame.tall - frame.gap, size: def.boss ? 2 : 1, now, seed: (enemy.seed ??= Math.random()) };
+  for (const kind of signs) SIGNS[kind].back?.(spot);
   drawSprite(frame, footX, footY, enemy.facing);
+  if (signs.length > 0) {
+    ctx.globalAlpha = 0.34 + Math.sin(now / 110) * 0.1;
+    drawSprite(tintOf(frame, SIGNS[signs[Math.floor(now / 350) % signs.length]].tint), footX, footY, enemy.facing);
+    ctx.globalAlpha = 1;
+    for (const kind of signs) SIGNS[kind].front(spot);
+  }
 
   const slowed = enemy.slowUntil > state.time;
   if (slowed) for (const [dx, dy] of [[-8, -2], [-2, 0], [5, -1], [9, -3]]) put(footX + dx, footY + dy, "#a8ecff", 2, 2);
-  let sparks = 0;
-  for (const kind of Object.keys(enemy.dots)) {
-    for (let i = 0; i < 3; i++) {
-      const rise = (performance.now() / 45 + i * 9 + sparks * 4) % 24;
-      put(footX - 8 + ((i * 7 + sparks * 5) % 17), footY - 4 - rise, DOT_COLORS[kind], 2, 2);
-    }
-    sparks += 1;
-  }
   const top = footY - frames[0].tall - 6;
   const width = def.boss ? 44 : def.elite ? 22 : 16;
   drawBar(footX, top, width, enemy.hp / enemy.maxHp, def.boss ? BAR_COLORS.gold : BAR_COLORS.red);
@@ -813,8 +814,8 @@ const EFFECTS = {
     drawOutlinedText(ctx, `-${amount}`, 0, 0, t < 0.7 ? "#ff8f7a" : "#c95a4a");
     ctx.restore();
   },
-  // 다친 곳을 고치는 초록 더하기
-  mend({ cx, cy, t }) {
+  // 다친 곳을 고치는 초록 더하기와, 채운 체력
+  mend({ cx, cy, t, amount }) {
     ctx.globalAlpha = t < 0.7 ? 1 : 0.5;
     [[-9, 6, 0], [7, 9, 0.2], [-1, 1, 0.35]].forEach(([dx, dy, delay]) => {
       const at = t - delay;
@@ -825,6 +826,9 @@ const EFFECTS = {
       put(x - 2, y, "#a8f07c", 5, 1);
       put(x, y - 2, "#a8f07c", 1, 5);
     });
+    const text = `+${amount}`;
+    ctx.globalAlpha = t < 0.88 ? 1 : 0.5;
+    if (amount) drawOutlinedText(ctx, text, cx + 1 - text.length * 3, cy - 12 - Math.round(t * 10), "#c9ff9c");
     ctx.globalAlpha = 1;
   },
   coin({ cx, cy, t, amount }) {

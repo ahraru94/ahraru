@@ -8,7 +8,7 @@ function spawnEnemy(type, distance = 0, gate = MAIN) {
   const { x, y } = pointOnRoute(distance, gate);
   const enemy = {
     type, def, gate, distance, x, y, hp, maxHp: hp, shield: 0, dead: false, revived: false, facing: 1, walked: 0,
-    slow: 0, slowUntil: 0, stunUntil: 0, stunGuard: 0, knockGuard: 0, brk: 0, brkUntil: 0, dots: {},
+    slow: 0, slowUntil: 0, stunUntil: 0, stunGuard: 0, knockGuard: 0, brk: 0, brkUntil: 0, dots: {}, signs: {}, // dots 지속 피해, signs 몸에 붙는 표시(signs.js)가 사라질 때
     held: false, blowTimer: 0.5, blows: 0, swing: 0, // 환생자에게 막혔는지, 다음에 때릴 때까지 남은 시간, 때린 횟수
     slot: 0, lean: 0, // 막힌 적끼리 겹쳐 보이지 않게 벌려 서는 자리와, 그 자리로 옮겨 간 정도(0~1)
     mendTimer: 2, strikeTimer: 1.5, haste: 1, skillTimers: def.skills?.map((skill) => (skill.every ?? 0) * 0.7),
@@ -231,14 +231,16 @@ function defeat(enemy, source, coin = 0) {
   }
   if (def.boss) {
     // 보스를 쓰러뜨리면 성이 가득 찬다
-    state.castleHp = castleMax();
     addEffect({ kind: "boom", x, y });
-    addEffect({ kind: "mend", x: routeEnd.x, y: routeEnd.y });
+    addEffect({ kind: "mend", x: routeEnd.x, y: routeEnd.y, amount: castleMax() - state.castleHp });
+    state.castleHp = castleMax();
     showBanner(`${def.name} 처치!`, `핵 ${cores}개를 얻고 성을 모두 고쳤어요`);
   }
 }
 
 // 공격 한 번에 맞은 적 하나를 처리한다
+const SHOCK_TIME = 1; // 번개를 맞은 적에게서 전기가 튀는 시간(초)
+
 function hit(enemy, stats, amount, source) {
   if (enemy.dead) return;
   const { def } = enemy;
@@ -248,6 +250,7 @@ function hit(enemy, stats, amount, source) {
     addEffect({ kind: "miss", x: enemy.x, y: enemy.y });
     return;
   }
+  if (stats.kind === "chain") enemy.signs.shock = time + SHOCK_TIME;
   if (stats.crit && Math.random() < stats.crit[0]) {
     amount *= stats.crit[1];
     addEffect({ kind: "crit", x: enemy.x, y: enemy.y });
@@ -378,6 +381,8 @@ function strike(attacker, stats, source, targets) {
   }
 }
 
+const ZONE_SIGNS = { fire: "burn", poison: "poison", ice: "frost", wind: "thorn" }; // 장판의 색마다 그 위의 적에게 붙는 표시
+
 function updateZones(dt) {
   state.zones = state.zones.filter((zone) => zone.until > state.time);
   for (const zone of state.zones) {
@@ -386,6 +391,7 @@ function updateZones(dt) {
         enemy.slow = Math.max(enemy.slowUntil > state.time ? enemy.slow : 0, zone.slow[0]);
         enemy.slowUntil = Math.max(enemy.slowUntil, state.time + 0.3);
       }
+      enemy.signs[ZONE_SIGNS[zone.color]] = state.time + 0.2;
       loseHp(enemy, zone.dps * (1 - enemy.def.armor) * dt, zone.source, zone.coin);
     }
   }
@@ -395,32 +401,59 @@ function updateZones(dt) {
 
 const AURA_TICK = 0.5;
 
+// 동료를 돕는 캐릭터들과 그 능력치
+const helpersNow = () => everyone().map((unit) => ({ unit, s: statsOf(unit) })).filter(({ s }) => helpsOthers(s));
+
+// 돕는 캐릭터의 둘레에 thing이 있는지
+const reaches = ({ unit, s }, thing) => unit !== thing && Math.hypot(unit.x - thing.x, unit.y - thing.y) <= s.range;
+
+// thing이 둘레의 동료들에게 받는 도움의 합. key는 도움의 종류, limit은 한계
+function helpFor(thing, key, limit, helpers) {
+  return Math.min(limit, helpers.reduce((sum, helper) => (helper.s[key] && reaches(helper, thing) ? sum + helper.s[key] : sum), 0));
+}
+
+// 힐러와 장인이 thing의 체력을 1초에 얼마나 채우는지. 최대 체력의 몇 배인지로 돌려준다
+function careFor(thing, helpers = helpersNow()) {
+  if (thing.character) return helpFor(thing, "cure", 0.15, helpers);
+  return helpFor(thing, "heal", 0.4, helpers) + (thing.rider ? toolStats(thing).repair ?? 0 : 0);
+}
+
 function updateAuras(dt) {
   state.auraTimer -= dt;
   if (state.auraTimer > 0) return;
   state.auraTimer = AURA_TICK;
-  const helpers = everyone().map((unit) => ({ unit, s: statsOf(unit) })).filter(({ s }) => s.aura || s.haste || s.rig || s.heal);
-  const total = (thing, key, limit) => Math.min(limit, helpers.reduce((sum, { unit, s }) =>
-    (s[key] && unit !== thing && Math.hypot(unit.x - thing.x, unit.y - thing.y) <= s.range ? sum + s[key] : sum), 0));
+  state.auraCount += 1;
+  const helpers = helpersNow();
   for (const unit of state.units) {
-    unit.power = 1 + total(unit, "aura", 1);
-    unit.haste = 1 + total(unit, "haste", 0.6);
-    if (unit.hp > 0) mend(unit, total(unit, "cure", 0.15));
+    unit.power = 1 + helpFor(unit, "aura", 1, helpers);
+    unit.haste = 1 + helpFor(unit, "haste", 0.6, helpers);
+    if (unit.hp > 0) mend(unit, careFor(unit, helpers));
   }
   for (const tool of state.tools) {
     const inside = tool.def.boon && tool.rider; // 건물에 든 캐릭터는 땅에 있을 때와 똑같이 도움을 받는다
-    tool.power = 1 + (inside ? total(inside, "aura", 1) : total(tool, "aura", 1) * 0.5 + total(tool, "rig", 2));
-    tool.haste = 1 + total(inside || tool, "haste", 0.6);
-    if (!tool.broken) mend(tool, total(tool, "heal", 0.4) + (tool.rider ? toolStats(tool).repair ?? 0 : 0));
+    tool.power = 1 + (inside ? helpFor(inside, "aura", 1, helpers) : helpFor(tool, "aura", 1, helpers) * 0.5 + helpFor(tool, "rig", 2, helpers));
+    tool.haste = 1 + helpFor(inside || tool, "haste", 0.6, helpers);
+    if (!tool.broken) mend(tool, careFor(tool, helpers));
   }
 }
 
-// 최대 체력의 rate만큼을 1초에 걸쳐 고친다
+// 최대 체력의 rate만큼을 1초에 걸쳐 고친다. 채운 체력은 1초마다 모아서 숫자로 띄운다
 function mend(thing, rate) {
-  const max = maxHpOf(thing);
+  thing.mended += fillHp(thing, rate * AURA_TICK);
+  if (state.auraCount % 2 === 1) return;
+  showMend(thing, thing.mended);
+  thing.mended = 0;
+}
+
+// 최대 체력의 part배만큼 채우고, 실제로 채운 체력을 돌려준다
+function fillHp(thing, part) {
   const before = thing.hp;
-  thing.hp = Math.min(max, before + max * rate * AURA_TICK);
-  if (thing.character && thing.hp > before) addEffect({ kind: "mend", x: thing.x, y: thing.y });
+  thing.hp = Math.min(maxHpOf(thing), before + maxHpOf(thing) * part);
+  return thing.hp - before;
+}
+
+function showMend(thing, amount) {
+  if (amount >= 0.5) addEffect({ kind: "mend", x: thing.x, y: thing.y - heightOf(thing), amount: Math.round(amount) });
 }
 
 // ---------- 효과 ----------
@@ -429,7 +462,7 @@ const EFFECT_TIME = {
   slash: 0.2, bigslash: 0.28, spin: 0.3, stab: 0.16, quake: 0.4, beam: 0.2, wave: 0.3, arrow: 0.15, snipe: 0.22, dagger: 0.15,
   gun: 0.12, shadow: 0.28, burst: 0.42, rain: 0.45, fall: 0.45, lob: 0.5, magic: 0.4, chain: 0.22, coin: 0.9, core: 1.2,
   charge: 0.6, crumble: 1.1, levelup: 0.7, evolve: 1.3, miss: 0.5, crit: 0.35, ring: 0.6, boom: 0.7, enemyShot: 0.35,
-  clash: 0.25, castleHit: 1, mend: 0.8, soul: 1.2,
+  clash: 0.25, castleHit: 1, mend: 1, soul: 1.2,
 }; // 초
 
 function addEffect(effect) {

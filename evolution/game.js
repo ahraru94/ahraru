@@ -138,6 +138,7 @@ const state = {
   queue: [], // 앞으로 나올 적의 종류
   spawnTimer: 0,
   auraTimer: 0,
+  auraCount: 0, // 동료를 돕는 능력을 셈한 횟수
   coins: STAGE.startCoins,
   cores: 0,
   stageGain: { coins: 0, cores: 0 }, // 이번 스테이지에서 번 것. 무너져도 다시 도전할 때 가져간다
@@ -159,12 +160,12 @@ const state = {
 // tier는 진화한 횟수, 환생자는 되살아난 횟수
 function newUnit(character, x, y) {
   const unit = { character, tier: 0, path: [], level: 1, x, y, dir: 0, kills: 0, spent: character.cost, cooldown: 0, swing: 0, facing: 1, stunUntil: 0, power: 1, haste: 1 };
-  // 환생자: hp 남은 체력, wait 되살아날 수 있을 때까지 남은 시간(초), booked 살리는 값을 냈는지, auto 쓰러지면 저절로 값을 내고 살리는지
-  return character.road ? Object.assign(unit, { hp: character.hp, wait: 0, booked: false, auto: false, hurt: 0 }) : unit;
+  // 환생자: hp 남은 체력, wait 되살아날 수 있을 때까지 남은 시간(초), booked 살리는 값을 냈는지, auto 쓰러지면 저절로 값을 내고 살리는지, mended 채웠지만 아직 숫자로 띄우지 않은 체력
+  return character.road ? Object.assign(unit, { hp: character.hp, wait: 0, booked: false, auto: false, hurt: 0, mended: 0 }) : unit;
 }
 
 function newTool(def, x, y) {
-  return { def, level: 1, x, y, dir: 0, hp: def.hp, spent: def.cost, rider: null, broken: false, cooldown: 0, waited: 0, swing: 0, dash: 0, facing: 1, power: 1, haste: 1, hurt: 0 };
+  return { def, level: 1, x, y, dir: 0, hp: def.hp, spent: def.cost, rider: null, broken: false, cooldown: 0, waited: 0, swing: 0, dash: 0, facing: 1, power: 1, haste: 1, hurt: 0, mended: 0 };
 }
 
 const statsFor = (thing) => (thing.def ? toolStats(thing) : statsOf(thing));
@@ -219,7 +220,7 @@ function startStage() {
 function clearStage() {
   const cleared = state.stage;
   // 성은 그대로 두고, 도구와 환생자만 조금 손본다
-  for (const thing of [...state.tools, ...state.units]) if (thing.hp > 0) thing.hp = Math.min(maxHpOf(thing), thing.hp + maxHpOf(thing) * 0.3);
+  for (const thing of [...state.tools, ...state.units]) if (thing.hp > 0) showMend(thing, fillHp(thing, 0.3));
   prepareStage(cleared + 1);
   const opened = GATES.find(({ after }) => after === cleared);
   if (opened) openGate(opened);

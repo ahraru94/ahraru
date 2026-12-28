@@ -1,5 +1,5 @@
 // 설치하는 도구. 캐릭터를 태우면 그 캐릭터의 공격력과 능력이 더해진다. 보스는 도구를 공격한다.
-// hp 내구도, kind 공격 방식, traits 특징(evolutions.js와 같은 뜻), gather 적이 더 모이기를 기다리는 시간(초), tip 설명 칸에 나오는 쓰는 요령
+// hp 체력, kind 공격 방식, traits 특징(evolutions.js와 같은 뜻), gather 적이 더 모이기를 기다리는 시간(초), tip 설명 칸에 나오는 쓰는 요령
 const TOOLS = [
   { id: "ram", isTool: true, name: "공성추", cost: 120, damage: 190, range: 3.3, attackInterval: 8, hp: 420, gather: 1.2,
     kind: "ram", traits: { knock: 1, stun: [0.8, 1] }, about: "보는 쪽으로 곧게 돌진해 길 위의 적을 모두 들이받아요", tip: "길을 따라 곧게 보도록 세우세요. 캐릭터를 태우면 더 세져요" },
@@ -35,7 +35,7 @@ TOOLS.push(
 
 const RIDER_BOON = 1.5; // 맞는 캐릭터가 들어가 있으면 건물의 힘에 곱하는 수
 const TOOL_GROWTH = 1.15; // 도구 레벨이 1 오를 때마다 공격력에 곱하는 수
-const TOOL_HP_GROWTH = 1.1; // 내구도에 곱하는 수
+const TOOL_HP_GROWTH = 1.1; // 체력에 곱하는 수
 const EMPTY_TOOL = 1.6; // 아무도 안 탔을 때 공격 간격이 길어지는 배수
 const RIDER_POWER = 1.4; // 탄 캐릭터의 힘이 도구에 실리는 비율. 1보다 크면 땅에서 싸울 때보다 세진다. 탑승 효과(d, i)가 여기에 더 곱해진다
 
