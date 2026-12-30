@@ -582,7 +582,7 @@ function setupScreen(canvas) {
   resize();
 }
 function resize() {
-  const box = $("#stage").getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const stage = $("#stage"), box = { width: stage.clientWidth, height: stage.clientHeight }, dpr = Math.min(3, window.devicePixelRatio || 1);
   const v = G.view, wide = clamp(Math.round(VIEW_H * box.width / Math.max(1, box.height) / 2) * 2, 400, COLS * TILE);
   v.w = wide;
   const scale = Math.max(box.height * dpr / VIEW_H, box.width * dpr / wide);

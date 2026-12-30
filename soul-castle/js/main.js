@@ -41,7 +41,7 @@ function frame(now) {
 // ---- 화면 크기 ---- 넓은 창에서는 가득, 세로로 긴 창에서는 위에 게임, 아래에 단추나 안내
 function fit() {
   document.documentElement.style.setProperty("--txt", saved.set.txt);
-  const W = window.innerWidth, HH = window.innerHeight, stage = $("#stage"), app = $("#app");
+  const stage = $("#stage"), app = $("#app"), W = app.clientWidth, HH = app.clientHeight; // 창 크기 대신 #app 크기를 쓴다. 휴대폰에서 화면이 확대되어도 이 값은 그대로다
   let w = W, h = HH;
   const tall = W / HH < 1.36;
   if (tall) h = Math.round(W / 1.39);
@@ -53,6 +53,31 @@ function fit() {
   document.documentElement.style.setProperty("--u", h / VIEW_H + "px");
   document.documentElement.style.setProperty("--rest", rest + "px");
   resize();
+  keepWhole();
+}
+
+// ---- 화면 확대 막기 ----
+// 아이패드와 아이폰은 user-scalable=no를 따르지 않는다. 빈 곳을 두 번 누르면 touch-action: none이라고 적어 둔 곳도 화면을 키운다
+// (웹킷은 두 번째 누르기를 받아 준 것이 body 안쪽에 없으면 확대한다. 이때는 touch-action을 보지 않는다). 그런데 한번 커진 뒤에는 touch-action을 지켜서,
+// 두 번 누르거나 오므려도 돌아가지 못한다. 그래서 빈 곳을 누른 것은 아예 브라우저에 넘기지 않는다
+function stopZoom() {
+  const no = (e) => { if (e.cancelable) e.preventDefault(); };
+  const on = (e, what) => { const q = e.target.closest ? e.target : e.target.parentElement; return q && q.closest(what); };
+  const push = "button:not(:disabled), input, a, label", own = "#touch, #hud [data-tap]"; // 브라우저의 click이 있어야 하는 것들과, pointerdown만 쓰는 게임 단추들
+  // 밀어 볼 것이 있는 칸은 닿을 때 막으면 밀리지 않으니 뗄 때만 막는다. 밀고 나서 뗄 때는 막히지 않아(cancelable이 아니다) 미끄러지는 것도 그대로다
+  const rolls = (e) => { const q = on(e, ".in, #panel"); return q && q.scrollHeight > q.clientHeight + 1; };
+  document.addEventListener("touchstart", (e) => { if (on(e, own) || !(on(e, push) || rolls(e))) no(e); }, { passive: false });
+  document.addEventListener("touchend", (e) => { if (on(e, own) || !on(e, push)) no(e); }, { passive: false });
+  for (const k of ["gesturestart", "gesturechange"]) document.addEventListener(k, no, { passive: false }); // 두 손가락으로 벌리기
+  // 누르기를 게임이 다 받아 준 것으로 알린다. 창 단추를 빨리 두 번 눌러도 커지지 않고, 위에서 못 막은 누르기가 있어도 커지지 않는다. body에 달면 소용이 없다
+  $("#app").addEventListener("click", (e) => { if (on(e, "button, [type=range]") || !on(e, "input, a, label")) no(e); });
+  if (window.visualViewport) for (const k of ["resize", "scroll"]) visualViewport.addEventListener(k, keepWhole);
+}
+// 그래도 커졌다면(기기의 확대 기능 따위) 커진 만큼 게임을 줄이고 보이는 곳으로 옮겨서, 늘 화면에 꽉 차 보이게 한다.
+// 배율(scale)이 아니라 보이는 폭으로 잰다. 2024년 6월 전의 사파리는 "페이지 확대/축소"를 115%로 해 두면, 커지지 않았는데도 배율이 1.15로 나온다
+function keepWhole() {
+  const v = window.visualViewport, app = $("#app"), k = v ? v.width / app.offsetWidth : 1;
+  app.style.transform = k < .99 ? `translate(${v.offsetLeft}px, ${v.offsetTop}px) scale(${k})` : "";
 }
 
 // ---- 손가락 조작 ----
@@ -62,13 +87,13 @@ function buildTouch() {
     <button data-act="attack" class="big">${ic("attack")}</button><button data-act="jump">${ic("jump")}</button><button data-act="dash">${ic("dash")}</button>
     <button data-act="s0" class="sk"></button><button data-act="s1" class="sk"></button><button data-act="s2" class="sk"></button><button data-act="act" class="act">${ic("hand")}</button></div>`;
   const stick = $(".stick", t), knob = $("i", stick);
-  let id = null, ox = 0, oy = 0;
+  let id = null, ox = 0, oy = 0, half = 1;
   const clear = () => { for (const a of ["left", "right", "up", "down"]) input.touch[a] = false; };
-  stick.addEventListener("pointerdown", (e) => { e.preventDefault(); setDevice("touch"); startAudio(); id = e.pointerId; stick.setPointerCapture(id); const r = stick.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; move(e); });
+  stick.addEventListener("pointerdown", (e) => { e.preventDefault(); setDevice("touch"); startAudio(); id = e.pointerId; stick.setPointerCapture(id); const r = stick.getBoundingClientRect(); half = r.width / 2; ox = r.left + half; oy = r.top + half; move(e); });
   const move = (e) => {
     if (e.pointerId !== id) return;
-    const r = stick.clientWidth / 2, dx = clamp((e.clientX - ox) / r, -1, 1), dy = clamp((e.clientY - oy) / r, -1, 1);
-    knob.style.transform = `translate(${dx * r * .55}px, ${dy * r * .55}px)`;
+    const dx = clamp((e.clientX - ox) / half, -1, 1), dy = clamp((e.clientY - oy) / half, -1, 1), far = stick.clientWidth * .275;
+    knob.style.transform = `translate(${dx * far}px, ${dy * far}px)`;
     Object.assign(input.touch, { left: dx < -.26, right: dx > .26, up: dy < -.55, down: dy > .55 });
   };
   stick.addEventListener("pointermove", move);
@@ -132,6 +157,7 @@ function buildMouse(cv) {
 }
 
 async function boot() {
+  stopZoom();
   loadSave();
   document.body.dataset.device = input.device;
   if (window.matchMedia && matchMedia("(pointer: coarse)").matches && !matchMedia("(hover: hover)").matches) setDevice("touch");
