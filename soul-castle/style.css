@@ -19,7 +19,7 @@ kbd { display: inline-block; min-width: 1.5em; padding: .05em .4em; border-radiu
 #screen { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 
 /* 아이콘 한 칸 */
-.ic { display: inline-block; flex: none; width: 1.7em; height: 1.7em; background: url(img/icons.png?v=3) 0 0 / 1200% 800%; image-rendering: pixelated; vertical-align: middle; }
+.ic { display: inline-block; flex: none; width: 1.7em; height: 1.7em; background: url(img/icons.png?v=4) 0 0 / 1200% 800%; image-rendering: pixelated; vertical-align: middle; }
 .ic.mid { width: 2.6em; height: 2.6em; }
 .ic.big { width: 4.2em; height: 4.2em; }
 

@@ -100,7 +100,7 @@ function buildTouch() {
   for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) stick.addEventListener(k, (e) => { if (e.pointerId !== id) return; id = null; clear(); knob.style.transform = ""; });
   for (const b of $$("[data-act]", t)) {
     const a = b.dataset.act;
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); setDevice("touch"); startAudio(); b.setPointerCapture(e.pointerId); input.touch[a] = input.tap[a] = true; b.classList.add("down"); });
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); setDevice("touch"); startAudio(); b.setPointerCapture(e.pointerId); if (input.aim) input.aim.on = false; input.touch[a] = input.tap[a] = true; b.classList.add("down"); });
     for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(k, () => { input.touch[a] = false; b.classList.remove("down"); });
   }
   t.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -136,6 +136,14 @@ function onDevice() {
 }
 function onAway() { if (G.mode !== "title" && !wins.length && !input.bot && G.hero && !G.hero.dead && !(G.scene > 0)) togglePause(); else saveRun(); }
 
+// 겨누는 곳을 적어 둔다 (화면에서의 자리). click: 방금 눌렀는지. 손가락으로 빈 화면을 누른 것도 여기로 온다
+function aimPoint(e, click) {
+  const q = input.aim;
+  input.aim = { x: e.clientX, y: e.clientY, fx: q ? q.fx : e.clientX, fy: q ? q.fy : e.clientY, on: !!(q && q.on), tap: e.pointerType !== "mouse" };
+  if (click || Math.hypot(e.clientX - input.aim.fx, e.clientY - input.aim.fy) > 24) Object.assign(input.aim, { on: true, fx: e.clientX, fy: e.clientY });
+  if (click) input.click = input.aimed = performance.now();
+}
+
 // 마우스: 영혼일 때는 몸을 골라 누르고, 싸울 때는 왼쪽 단추가 공격, 오른쪽 단추가 대쉬
 function buildMouse(cv) {
   cv.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -149,10 +157,14 @@ function buildMouse(cv) {
       else G.hero.goal = { x, y: clamp(y, 80, 214) };
       return;
     }
-    if (e.pointerType !== "mouse" || !G.run) return;
+    if (!G.run) return;
+    if (e.button !== 2) aimPoint(e, true);
+    if (e.pointerType !== "mouse") return;
     const a = e.button === 2 ? "dash" : "attack";
     input.touch[a] = input.tap[a] = true;
   });
+  // 마우스를 조금이라도 옮기면 그때부터 커서가 겨누는 곳이 된다. 키보드나 게임패드로 공격하면 다시 보는 방향으로 돌아간다
+  window.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") aimPoint(e); });
   window.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") input.touch.attack = input.touch.dash = false; });
 }
 

@@ -181,6 +181,7 @@ function landY(x, y) { while (y > TILE && (wallAt(x, y) || wallAt(x, y - TILE)))
 
 // ---- 빛 ---- 물건마다 내는 빛 [색, 크기, 세로 어긋남, 흔들림]
 const LAMPS = { torch: ["255,168,88", 100, -6, .1], candles: ["255,190,120", 78, -44, .08], chand: ["255,190,120", 135, 36, .05], lamp: ["255,186,110", 84, 18, .06], fire: ["110,235,225", 135, -40, .08], lamppost: ["255,196,120", 105, -88, .04], window: ["130,170,240", 90, 0, 0], stained: ["225,150,220", 95, 0, 0], bars: ["120,170,230", 62, 0, 0], fountain: ["130,200,235", 62, -30, .03], stall: ["255,180,110", 105, -66, .05] };
+const GRIPS = new Set(["statue", "tree", "lamppost", "crates", "cage", "chain", "chand", "lamp"]);
 const MOVING = new Set(["torch", "candles", "fire", "chand", "lamp", "merchant"]);
 
 // 네모 자리가 모두 비었는지 (벽 장식을 달 때)
@@ -232,6 +233,10 @@ function decorate(r) {
   }
   const bush = { garden: "bush", hall: "bush", lobby: "bush", gate: "bush" }[th];
   if (bush) for (let x = 3 + Math.floor(rand() * 5); x < r.w - 3; x += 9 + Math.floor(rand() * 13)) if (r.at(x, r.h - 3) === SOLID && r.at(x - 2, r.h - 3) === SOLID && r.at(x + 2, r.h - 3) === SOLID) r.front.push({ pic: bush, x });
+  // 나무 상자와 통은 부수고 사슬로 끌 수 있는 것으로 바꾼다
+  const box = (d) => /^(crate|barrel)$/.test(d.pic);
+  for (const d of r.deco) if (box(d)) r.things.push({ kind: "pot", plain: true, pic: d.pic, x: d.x, y: d.y === undefined ? undefined : d.y - 1 });
+  r.deco = r.deco.filter((d) => !box(d));
   // 움직이는 불은 매번 그리고, 나머지는 한 장에 구워 둔다
   for (const d of r.deco) if (MOVING.has(d.pic)) r.live.push(d);
   r.deco = r.deco.filter((d) => !MOVING.has(d.pic));
@@ -267,7 +272,13 @@ function paintRoom(r) {
   }
   // 벽 기둥. 위아래로 뚫린 자리에는 세우지 않는다
   const pil = { hall: "hall", lobby: "hall", prison: "prison", library: "library", tower: "tower", garden: "garden" }[r.area], q0 = pil && ART.props["pillar-" + pil];
+  r.grips = []; // 사슬을 걸 수 있는 것: 기둥, 동상, 샹들리에 따위
+  for (const d of [...r.deco, ...r.live]) {
+    const g = GRIPS.has(d.pic) && (ART.props[d.pic] || ART.props[d.pic + "0"]);
+    if (g) r.grips.push({ x: r.x0 + d.x * TILE + 8, y0: r.y0 + propY(r, d) + g[5] + 4, y1: r.y0 + propY(r, d) + g[5] + g[3] - 4, w: g[2] * .35 });
+  }
   const pillar = (x, y0, y1, cap) => {
+    r.grips.push({ x: r.x0 + x, y0: r.y0 + y0 + 4, y1: r.y0 + y1 - 4, w: 14 });
     for (let y = y0; y < y1; y += 40) c.drawImage(pics.props, q0[0], q0[1], q0[2], Math.min(40, y1 - y), x + q0[4], y, q0[2], Math.min(40, y1 - y));
     if (cap) draw(c, "props", "pillar-" + pil + "-cap", x, y0);
     draw(c, "props", "pillar-" + pil + "-base", x, y1);

@@ -186,6 +186,7 @@ function breakPot(t) {
   (G.broken[t.room.id] = G.broken[t.room.id] || []).push(t.i); // 쉬기 전에는 다시 생기지 않는다
   sfx("crack");
   bits(t.px, t.py - 9, 14, { color: /barrel|crate/.test(t.pic) ? ["#b58353", "#85573a", "#ddb27c"] : ["#bc8c74", "#8c5e58", "#ecc8a0"], v: 110, vy: -60 });
+  if (t.plain) { if (Math.random() < .35) dropLoot(t.px, t.py - 10, "shard", 1); return; } // 꾸미느라 놓은 상자
   dropLoot(t.px, t.py - 10, "shard", 1 + Math.floor(rnd(0, 3)));
   if (Math.random() < .08) dropLoot(t.px, t.py - 10, "heart", 1);
 }

@@ -36,7 +36,7 @@ const CHARS = {
   },
   chain: {
     name: "사슬지기", evo: "저승사자", role: "사슬 낫으로 멀리 치고, 끌어당기고, 매달려요", level: 2, hp: 120, atk: 13.4, spd: 135, dash: DASH, col: "steel", evoCol: "soul", light: "180,240,255",
-    trait: ["긴 사슬", "공격이 멀리 닿고, 맞은 적을 조금 끌어당겨요."], skills: ["chook", "cjail", "csoul", "cflail"],
+    trait: ["긴 사슬", "공격이 멀리 닿고, 맞은 적을 조금 끌어당겨요. 화면을 누르면 그쪽으로 사슬이 나가요."], skills: ["chook", "cjail", "csoul", "cflail"],
     evoInfo: "세 번째 공격이 맞거나 적을 쓰러뜨리면 영혼이 나와 적을 덮치고, 체력도 조금 돌려줘요.",
     steps: [hitStep("a0 .06 a1 .07 a2 .06 a3 .1", [-8, -44, 66, 3], 1, { step: 20, fx: "s0", s: 1.35, snd: "swing", push: -80, chain: 60 }), hitStep("b0 .06 b1 .07 b2 .06 b3 .1", [-8, -46, 66, 3], 1.05, { step: 20, fx: "s1", s: 1.35, snd: "swing", push: -80, chain: 60 }), hitStep("c0 .08 c1 .05 c2 .08 c3 .1 c4 .1", [0, -34, 98, 3], 1.8, { step: 20, fx: "th", s: 1.4, snd: "swing2", push: -150, big: true, chain: 92 })],
   },
@@ -133,7 +133,7 @@ const SKILLS = {
   svenom: { name: "독 묻은 칼", kind: "auto", who: "assassin", cd: 0, d: 0.2, info: "공격할 때마다 독이 쌓여요. 다섯 번까지 쌓이면 터져요.", always: true },
   sblade: { name: "그림자 칼날", kind: "auto", who: "assassin", cd: 0, d: 1.3, n: 1, info: "대쉬한 자리에 그림자 칼날이 남아 잠시 뒤 적을 베어요.", always: true },
   // 사슬지기
-  chook: { name: "사슬 갈고리", kind: "hand", who: "chain", cd: 4, d: 3.6, info: "앞이나 위로 사슬을 던져요. 가벼운 적은 끌어오고, 벽이나 큰 적에게는 내가 날아가요. (위를 누르면 위로)" },
+  chook: { name: "사슬 갈고리", kind: "hand", who: "chain", cd: 4, d: 3.6, info: "앞이나 위, 마우스로 겨눈 곳에 사슬을 던져요. 가벼운 적과 상자는 끌어오고, 벽, 기둥, 큰 적에게는 내가 날아가요. 기둥이나 상자에 걸면 금방 다시 쓸 수 있어요." },
   cjail: { name: "사슬 감옥", kind: "hand", who: "chain", cd: 9, d: 5.4, info: "둘레의 적을 사슬로 묶어 한곳에 모은 뒤 조여요." },
   csoul: { name: "영혼 사슬", kind: "auto", who: "chain", cd: 5, d: .4, n: 2, info: "적들을 사슬로 이어 함께 다치게 해요." },
   cflail: { name: "회전 철퇴", kind: "auto", who: "chain", cd: 0, d: 1.25, n: 1, info: "쇠공이 몸 둘레를 돌며 적을 밀쳐내요.", always: true },

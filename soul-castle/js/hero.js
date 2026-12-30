@@ -194,6 +194,7 @@ function updateHero(dt) {
     if (wants("dash") && h.dashCd <= 0 && h.dashN > 0 && !(h.move && !h.dashing) && took("dash")) startDash(ix);
     for (let i = 0; i < 3; i++) if (wants("s" + i) && !(h.move && !h.dashing) && took("s" + i)) useHand(i);
     if (took("potion")) drinkPotion();
+    chainClick(h);
   }
   if (h.move) {
     const m = h.move;
@@ -303,10 +304,12 @@ function updateAttack(h, dt, ix) {
   if (!h.comboT && !h.lastAtk) h.combo = 0;
   if (h.t - (h.lastAtk || 0) > .75) h.combo = 0;
   h.lastAtk = h.t;
-  if (ix) h.face = ix;
+  const at = chainAim(h, true);
+  if (at) { if (Math.abs(at.x - h.x) > 4) h.face = Math.sign(at.x - h.x); }
+  else if (ix) h.face = ix;
   else if (saved.set.aim && !h.c.ranged) { const f = nearFoe(h.x, h.y - 16, 62); if (f && Math.abs(f.x - h.x) > 6) h.face = Math.sign(f.x - h.x); }
   const s = h.c.steps[h.combo];
-  h.atkS = { s, i: h.combo, t: 0, done: false };
+  h.atkS = { s, i: h.combo, t: 0, done: false, at };
   if (s.step && h.ground) h.vx = h.face * s.step * 2.2;
   sfx(s.snd);
 }
@@ -317,7 +320,9 @@ function doHit(h, a) {
   const s = a.s, tone = G.run && G.run.evo ? h.c.evoCol : h.c.col, col = ART.fx[tone + "-s00"] ? tone : "soul", big = h.s || 1;
   h.ghatUsed = false;
   h.shots++;
-  if (s.box) {
+  const slant = a.at && Math.abs(a.at.y - h.y + 17) > Math.abs(a.at.x - h.x) * .36;
+  if (slant) chainHit(h, a, col); // 거의 옆으로 겨눴으면 원래 공격이 그대로 닿는다
+  else if (s.box) {
     const fxs = (s.s || 1) * big;
     if (s.fx === "cl") fx((tone === "ice" ? "ice" : "red") + "-cl", h.x, h.y, { dur: .17, flip: h.face < 0, s: fxs, rot: s.up ? -.7 * h.face : 0 });
     else if (s.fx) fx(col + "-" + s.fx, h.x, h.y, { n: s.fx === "th" ? 3 : 4, dur: .17, flip: h.face < 0, s: fxs, a: a.two ? .7 : undefined });

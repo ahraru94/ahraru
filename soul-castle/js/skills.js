@@ -322,18 +322,37 @@ const HAND = {
     h.move = { t: .12, vx: h.face * 380, vy: 0, inv: true, pose: "dash", each: () => addGhost(h, "150,110,230"), end: () => { poseFor("a1", .15); if (hasCombo("thousand")) later(.1, throwAll); } };
   },
   chook(p) {
-    const h = G.hero, up = held("up"), a = up ? (held("left") || held("right") ? -1.05 : -Math.PI / 2) : -.02, dx = Math.cos(a) * h.face, dy = Math.sin(a), len = 210;
-    let hitF = null, d = 0, wall = false;
-    for (d = 6; d < len; d += 5) { const x = h.x + dx * d, y = h.y - 17 + dy * d; hitF = G.foes.find((f) => hittable(f) && touch(f, x, y, 11)); if (hitF) break; if (wallAt(x, y)) { wall = true; break; } }
-    const X = h.x + dx * Math.min(d, len), Y = h.y - 17 + dy * Math.min(d, len);
+    const h = G.hero, at = chainAim(h), spot = at && chainSpot(at), to = spot || at, len = HOOK, ox = h.x, oy = h.y - 17;
+    let up = held("up"), dx, dy;
+    if (to) {
+      const a = Math.atan2(to.y - oy, to.x - ox);
+      dx = Math.cos(a); dy = Math.sin(a); up = dy < -.4;
+      if (Math.abs(to.x - ox) > 4) h.face = Math.sign(to.x - ox);
+    } else { const a = up ? (held("left") || held("right") ? -1.05 : -Math.PI / 2) : -.02; dx = Math.cos(a) * h.face; dy = Math.sin(a); }
+    // 겨눈 기둥이나 상자가 있으면 그것에만 걸린다. 겨누지 않았으면 적이 먼저고, 적이 없을 때 지나는 길의 기둥이나 상자에 걸린다
+    const stop = spot ? Math.hypot(spot.x - ox, spot.y - oy) : 1e9;
+    let hitF = null, d = 0, wall = false, got = null, gotD = 0;
+    for (d = 6; d < len; d += 5) {
+      const x = ox + dx * d, y = oy + dy * d;
+      hitF = G.foes.find((f) => hittable(f) && touch(f, x, y, 11));
+      if (hitF) break;
+      if (d >= stop) { got = spot; gotD = stop; break; }
+      if (wallAt(x, y)) { wall = true; break; }
+      if (!at && !got && d > 26 && (got = chainSpot({ x, y }, -6))) gotD = d;
+    }
+    if (hitF) got = null;
+    if (got) { d = gotD; wall = false; }
+    const X = ox + dx * Math.min(d, len), Y = oy + dy * Math.min(d, len), box = got && got.box;
     sfx("chain");
-    G.fx.push({ t: 0, dur: .32, x: X, y: Y, draw: (c, f) => { const k = f.t < .08 ? f.t / .08 : 1, tx = hitF && !hitF.dead ? hitF.x : X, ty = hitF && !hitF.dead ? midY(hitF) : Y; chainLine(c, h.x, h.y - 17, lerp(h.x, tx, k), lerp(h.y - 17, ty, k), evo() ? "#90f4e8" : null, evo() ? "#28b4c0" : null); draw(c, "fx", "hook", lerp(h.x, tx, k), lerp(h.y - 17, ty, k), { rot: Math.atan2(dy, dx) }); } });
+    G.fx.push({ t: 0, dur: .32, x: X, y: Y, draw: (c, f) => { const k = f.t < .08 ? f.t / .08 : 1, tx = hitF && !hitF.dead ? hitF.x : box ? box.px : X, ty = hitF && !hitF.dead ? midY(hitF) : box ? box.py - 12 : Y; chainLine(c, h.x, h.y - 17, lerp(h.x, tx, k), lerp(h.y - 17, ty, k), evo() ? "#90f4e8" : null, evo() ? "#28b4c0" : null); draw(c, "fx", "hook", lerp(h.x, tx, k), lerp(h.y - 17, ty, k), { rot: Math.atan2(dy, dx) }); } });
+    if (box) { poseFor("a1", .25); later(.08, () => yankBox(box, p)); return 1; }
     if (hitF && !hitF.boss && !hitF.fixed && !hitF.d.heavy) {
       later(.08, () => { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, stun: .8 }); if (!hitF.dead) hitF.pull = { x: h.x + h.face * 24, y: h.y, t: .22 }; });
       poseFor("a1", .25);
-    } else if (hitF || wall) {
-      const tx = hitF ? X - dx * (hitF.w + 8) : X - dx * 10, ty = hitF ? Math.min(Y + 14, floorY(X, h.y - 20)) : Y + 17 - dy * 16, dist = Math.hypot(tx - h.x, ty - h.y), t = clamp(dist / 560, .06, .4);
-      h.move = { t, vx: (tx - h.x) / t, vy: (ty - h.y) / t, inv: true, steady: true, pose: "dash", each: () => addGhost(h, h.c.light), end: () => { h.jumps = 1; h.vy = up ? -170 : -60; h.dashN = h.c.dash.n; if (hitF) { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, big: true }); fx("steel-s0", h.x, h.y, { dur: .18, flip: h.face < 0, s: 1.2 }); } } };
+    } else if (hitF || got || (wall && !(dy > .3 && d < 30))) {
+      const tx = hitF ? X - dx * (hitF.w + 8) : X - dx * 10, ty = hitF ? Math.min(Y + 14, floorY(X, Math.min(Y, hitF.y - 4))) : got ? Math.min(Y + 17, floorY(X, Y)) : Y + 17 - dy * 16, dist = Math.hypot(tx - h.x, ty - h.y), t = clamp(dist / 560, .06, .4);
+      h.move = { t, vx: (tx - h.x) / t, vy: (ty - h.y) / t, inv: true, steady: true, pose: "dash", each: () => addGhost(h, h.c.light), end: () => { h.jumps = 1; h.vy = got && up ? -230 : up ? -170 : -60; h.dashN = h.c.dash.n; if (got) { sfx("block"); bits(X, Y, 8, { color: ["#ffffff", "#c6cbd8", "#ffe890"], v: 80, life: .35 }); } if (hitF) { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, big: true }); fx("steel-s0", h.x, h.y, { dur: .18, flip: h.face < 0, s: 1.2 }); } } };
+      if (got) return 1.2;
     } else return .3;
   },
   cjail(p) {
@@ -556,6 +575,7 @@ function tickBody(h, dt) {
   if (h.id === "archer" && h.dashShot > 0 && Math.random() < dt * 30) bits(h.x, mid, 1, { rx: 8, ry: 12, color: "#ffe890", v: 10, g: -20, life: .4, glow: true });
 }
 function drawSkillsOver(c, h, mid) {
+  drawChainMark(c, h);
   const no = orbits(), nf = flails();
   for (let i = 0; i < no; i++) { const a = G.t * 4 + i / no * TAU; draw(c, "fx", "knife", h.x + Math.cos(a) * 34, mid + Math.sin(a) * 34 * .72, { rot: a + Math.PI / 2 }); }
   for (let i = 0; i < nf; i++) { const a = G.t * 3.4 + i / nf * TAU, x = h.x + Math.cos(a) * flailR(), y = mid + Math.sin(a) * flailR() * .72; chainLine(c, h.x, mid, x, y); draw(c, "fx", "iron", x, y, { rot: a * 2 }); }
@@ -620,4 +640,75 @@ function onDashEnd(from) {
   if (!lv) return;
   const x0 = Math.min(from.x, h.x), x1 = Math.max(from.x, h.x), y = from.y, n = skillCount(SKILLS.sblade, lv);
   for (let i = 0; i < n; i++) later(.28 + i * .12, () => { sfx("swing"); for (let x = x0 + 14; x < x1 + 14; x += 34) fx("violet-s0", x, y, { dur: .18, s: .75, flip: i % 2 > 0 }); hitBox([x0 - 14, y - 42, x1 + 14, y + 4], SKILLS.sblade.d * skillPower(lv), { kind: "skill", push: 20 }); });
+}
+
+// ---- 사슬지기가 겨누기 ---- 마우스 커서나 손가락으로 누른 곳으로 사슬을 보낸다
+const HOOK = 210; // 갈고리가 닿는 거리
+// 지금 겨누는 곳(성 안의 자리). 공격이면 마우스로 누른 공격일 때만 준다
+function chainAim(h, attack) {
+  const a = input.aim;
+  if (h.id !== "chain" || !a || !a.on) return null;
+  if (attack) {
+    const mine = performance.now() - (input.aimed || -1e9) < 500 || (!a.tap && input.touch.attack);
+    input.aimed = 0;
+    if (!mine) { a.on = false; return null; }
+  }
+  const r = $("#screen").getBoundingClientRect(), at = { x: G.cam.x + (a.x - r.left) / r.width * G.view.w, y: G.cam.y + (a.y - r.top) / r.height * VIEW_H };
+  if (a.tap) a.on = false; // 손가락은 한 번 누를 때마다 한 번만
+  return Math.hypot(at.x - h.x, at.y - h.y + 17) < 10 ? null : at;
+}
+// 이 자리에 사슬을 걸 만한 것: 상자와 항아리(box)는 끌려오고, 보물 상자와 기둥에는 내가 날아간다. more만큼 넉넉하게 찾는다
+function chainSpot(at, more = 5) {
+  for (const t of G.things) if (!t.off && !t.yank && (t.kind === "pot" || (t.kind === "chest" && !t.open)) && Math.abs(t.px - at.x) < 15 + more && at.y > t.py - 30 - more && at.y < t.py + more) return { x: t.px, y: t.py - 12, box: t.kind === "pot" ? t : null };
+  for (const r of G.parts) for (const g of r.grips || []) if (Math.abs(g.x - at.x) < g.w + more && at.y > g.y0 - more && at.y < g.y1 + more) return { x: g.x, y: clamp(at.y, g.y0, g.y1) };
+  return null;
+}
+// 끌려온 상자는 지나는 길의 적을 치고 부서진다
+function yankBox(t, p) {
+  if (t.off) return;
+  const h = G.hero, x0 = t.px, y0 = t.py, seen = new Set();
+  t.yank = true;
+  zone({ x: x0, y: y0, w: 1, h: 1, life: .26, every: 9, dmg: 0, step: (z) => {
+    if (t.off) return;
+    const k = Math.min(1, z.t / .24) ** 2;
+    t.px = lerp(x0, h.x + h.face * 14, k);
+    t.py = lerp(y0, h.y, k) - Math.sin(k * Math.PI) * 14;
+    for (const f of G.foes) if (!seen.has(f) && hittable(f) && touch(f, t.px, t.py - 12, 15)) { seen.add(f); hurtFoe(f, SKILLS.chook.d * p * .5, { kind: "skill", push: 60, dir: Math.sign(h.x - x0) || 1 }); }
+  }, end: () => { if (!t.off) breakPot(t); } });
+}
+// 막 누른 것을 갈고리로 던질지 정한다. 마우스는 공격이 안 닿는 먼 적이나 기둥, 상자를 눌렀을 때만, 손가락은 언제나
+function chainClick(h) {
+  if (!input.click) return;
+  if (h.id !== "chain" || performance.now() - input.click > 300) { input.click = 0; return; }
+  if (h.move) return;
+  input.click = 0;
+  const a = input.aim, tap = a.tap, i = myHands().findIndex((s) => s.id === "chook");
+  let go = i >= 0 && !(h.cds.chook > 0);
+  if (go && !tap) {
+    const at = chainAim(h), far = at && Math.hypot(at.x - h.x, at.y - h.y + 17), foe = at && G.foes.some((f) => hittable(f) && touch(f, at.x, at.y, 8));
+    go = !!at && far > 112 && far < HOOK + 14 && (foe || (!!chainSpot(at) && !foesNear(h.x, h.y - 17, 112).length));
+  }
+  if (go) { took("attack"); input.aimed = 0; useHand(i); } else if (tap) input.tap.attack = true; // 갈고리를 아직 못 쓰면 그쪽으로 공격
+}
+// 비스듬히 겨눈 공격: 사슬이 뻗은 줄에 닿은 것을 모두 친다
+function chainHit(h, a, col) {
+  const s = a.s, ox = h.x, oy = h.y - 17, ang = Math.atan2(a.at.y - oy, a.at.x - ox), dx = Math.cos(ang), dy = Math.sin(ang), len = s.box[2] + 6, rot = h.face > 0 ? ang : Math.atan2(-dy, -dx), hit = new Set();
+  fx(col + "-" + s.fx, ox - 17 * Math.sin(rot), oy + 17 * Math.cos(rot), { n: s.fx === "th" ? 3 : 4, dur: .17, flip: h.face < 0, s: s.s, rot });
+  G.fx.push({ t: 0, dur: .15, x: ox, y: oy, draw: (c, f) => { const k = Math.sin(Math.min(1, f.t / f.dur * 1.2) * Math.PI / 2) * len; chainLine(c, h.x + dx * 8, h.y - 17 + dy * 8, h.x + dx * k, h.y - 17 + dy * k); } });
+  for (let d = 0; d <= len; d += 8) {
+    const x = ox + dx * d, y = oy + dy * d;
+    for (const f of G.foes) if (!hit.has(f) && hittable(f) && touch(f, x, y, 15)) { hit.add(f); hurtFoe(f, s.dmg, { kind: "hit", dir: Math.sign(dx) || h.face, push: s.push * Math.abs(dx), big: s.big }); }
+    for (const t of G.things) if (t.kind === "pot" && !t.off && Math.abs(t.px - x) < 18 && y > t.py - 32 && y < t.py + 6) breakPot(t);
+  }
+  const X = ox + dx * len, Y = oy + dy * len;
+  hitCracks([Math.min(ox, X), Math.min(oy, Y), Math.max(ox, X), Math.max(oy, Y)]);
+  if (hit.size && s.big) shake(2.5);
+}
+// 커서 아래에 사슬을 걸 수 있는 것이 있으면 네 귀퉁이로 알려 준다
+function drawChainMark(c, h) {
+  if (h.id !== "chain" || !lvOf("chook") || input.device !== "keys" || !input.aim || input.aim.tap) return;
+  const at = chainAim(h), q = at && chainSpot(at);
+  if (!q || Math.hypot(q.x - h.x, q.y - h.y + 17) > HOOK) return;
+  c.fillStyle = h.cds.chook > 0 ? "#8a84a0" : "#a4f2f2";
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const x = Math.round(q.x + sx * 11), y = Math.round(q.y + sy * 11); c.fillRect(x - (sx > 0 ? 4 : 0), y, 5, 1); c.fillRect(x, y - (sy > 0 ? 4 : 0), 1, 5); }
 }
