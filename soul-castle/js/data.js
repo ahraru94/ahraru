@@ -133,7 +133,7 @@ const SKILLS = {
   svenom: { name: "독 묻은 칼", kind: "auto", who: "assassin", cd: 0, d: 0.2, info: "공격할 때마다 독이 쌓여요. 다섯 번까지 쌓이면 터져요.", always: true },
   sblade: { name: "그림자 칼날", kind: "auto", who: "assassin", cd: 0, d: 1.3, n: 1, info: "대쉬한 자리에 그림자 칼날이 남아 잠시 뒤 적을 베어요.", always: true },
   // 사슬지기
-  chook: { name: "사슬 갈고리", kind: "hand", who: "chain", cd: 4, d: 3.6, info: "앞이나 위, 마우스로 겨눈 곳에 사슬을 던져요. 가벼운 적과 상자는 끌어오고, 벽, 기둥, 큰 적에게는 내가 날아가요. 기둥이나 상자에 걸면 금방 다시 쓸 수 있어요." },
+  chook: { name: "사슬 갈고리", kind: "hand", who: "chain", cd: 1, d: .9, info: "앞이나 위, 마우스로 겨눈 곳에 사슬을 던져요. 가벼운 적과 상자는 끌어오고, 벽, 기둥, 쇠고리, 큰 적에게는 내가 날아가요. 발판에 걸면 그 위에 올라서요." },
   cjail: { name: "사슬 감옥", kind: "hand", who: "chain", cd: 9, d: 5.4, info: "둘레의 적을 사슬로 묶어 한곳에 모은 뒤 조여요." },
   csoul: { name: "영혼 사슬", kind: "auto", who: "chain", cd: 5, d: .4, n: 2, info: "적들을 사슬로 이어 함께 다치게 해요." },
   cflail: { name: "회전 철퇴", kind: "auto", who: "chain", cd: 0, d: 1.25, n: 1, info: "쇠공이 몸 둘레를 돌며 적을 밀쳐내요.", always: true },

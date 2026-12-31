@@ -182,6 +182,7 @@ function landY(x, y) { while (y > TILE && (wallAt(x, y) || wallAt(x, y - TILE)))
 // ---- 빛 ---- 물건마다 내는 빛 [색, 크기, 세로 어긋남, 흔들림]
 const LAMPS = { torch: ["255,168,88", 100, -6, .1], candles: ["255,190,120", 78, -44, .08], chand: ["255,190,120", 135, 36, .05], lamp: ["255,186,110", 84, 18, .06], fire: ["110,235,225", 135, -40, .08], lamppost: ["255,196,120", 105, -88, .04], window: ["130,170,240", 90, 0, 0], stained: ["225,150,220", 95, 0, 0], bars: ["120,170,230", 62, 0, 0], fountain: ["130,200,235", 62, -30, .03], stall: ["255,180,110", 105, -66, .05] };
 const GRIPS = new Set(["statue", "tree", "lamppost", "crates", "cage", "chain", "chand", "lamp"]);
+const SOFT = /^(torch|bars|shackle|banner-.*|candles|armor|ladder|bookpile|globe|desk|sign|rosebush)$/; // 콕 집어 겨눴을 때만 걸리는 것
 const MOVING = new Set(["torch", "candles", "fire", "chand", "lamp", "merchant"]);
 
 // 네모 자리가 모두 비었는지 (벽 장식을 달 때)
@@ -254,6 +255,20 @@ function tilePiece(c, sheet, name, sx, sw, dx, dy) {
   c.drawImage(pics[sheet], r[0] + sx, r[1], sw, r[3], dx, dy + r[5], sw, r[3]);
 }
 
+// 사슬을 걸 쇠고리를 방마다 고르게 달아 둔다. 바닥이나 발판에서 네 칸 넘게 뜬 빈 곳에만 단다
+function hangRings(r) {
+  const rand = seeded(r.id + "ring"), put = [];
+  for (let cy = 0; cy < r.ch; cy++) for (let x = 5 + Math.floor(rand() * 4); x < r.w - 4; x += 5 + Math.floor(rand() * 3)) {
+    const top = cy * ROWS + (r.open && !cy ? 8 : 3), ys = [];
+    for (let y = top; y < Math.min((cy + 1) * ROWS, r.h - 6); y++) if (empty(r, x - 1, y - 1, x + 1, y + 3)) ys.push(y);
+    if (!ys.length) continue;
+    const y = ys[Math.floor(rand() * ys.length)], px = r.x0 + x * TILE + 8, py = r.y0 + y * TILE + 8;
+    if (put.some((q) => Math.hypot(q.x - px, q.y - py) < 68) || r.grips.some((g) => Math.abs(g.x - px) < g.w + 16 && py > g.y0 - 14 && py < g.y1 + 14)) continue;
+    put.push({ x: px, y: py, y0: py - 9, y1: py + 9, w: 9, ring: true });
+  }
+  r.grips.push(...put);
+}
+
 // 방 한 장을 미리 그려 둔다. 옆방의 돌까지 보고 그려서, 나란히 놓으면 이음매 없이 이어진다
 function paintRoom(r) {
   if (r.pic) return r.pic;
@@ -274,8 +289,8 @@ function paintRoom(r) {
   const pil = { hall: "hall", lobby: "hall", prison: "prison", library: "library", tower: "tower", garden: "garden" }[r.area], q0 = pil && ART.props["pillar-" + pil];
   r.grips = []; // 사슬을 걸 수 있는 것: 기둥, 동상, 샹들리에 따위
   for (const d of [...r.deco, ...r.live]) {
-    const g = GRIPS.has(d.pic) && (ART.props[d.pic] || ART.props[d.pic + "0"]);
-    if (g) r.grips.push({ x: r.x0 + d.x * TILE + 8, y0: r.y0 + propY(r, d) + g[5] + 4, y1: r.y0 + propY(r, d) + g[5] + g[3] - 4, w: g[2] * .35 });
+    const soft = SOFT.test(d.pic), g = (soft || GRIPS.has(d.pic)) && (ART.props[d.pic] || ART.props[d.pic + "0"]);
+    if (g) r.grips.push({ x: r.x0 + d.x * TILE + 8, y0: r.y0 + propY(r, d) + g[5] + 4, y1: r.y0 + propY(r, d) + g[5] + g[3] - 4, w: g[2] * .35, soft });
   }
   const pillar = (x, y0, y1, cap) => {
     r.grips.push({ x: r.x0 + x, y0: r.y0 + y0 + 4, y1: r.y0 + y1 - 4, w: 14 });
@@ -293,6 +308,7 @@ function paintRoom(r) {
     if (bare(r, d.cy) && bare(q, k.cy)) continue;
     pillar(d.side === "L" ? 0 : W, d.cy * VIEW_H + d.top * TILE, d.cy * VIEW_H + 240, d.top > 0);
   }
+  hangRings(r);
   // 벽 위아래를 어둡게
   c.globalCompositeOperation = "source-atop";
   for (let cy = 0; cy < r.ch; cy++) {

@@ -215,8 +215,8 @@ function updateHero(dt) {
       // 아래로 내려가기
       if (h.ground && held("down") && (h.t > (h.downT || 0) || wants("jump")) && onPlat(h)) { took("jump"); h.drop = .16; h.ground = false; h.coyote = 0; h.y += 1; h.downT = h.t + .3; }
       if (wants("jump")) {
-        if (h.coyote > 0 && !held("down")) { took("jump"); h.vy = -360; h.coyote = 0; h.ground = false; h.cut = true; sfx("jump"); fx("dust", h.x, h.y, { dur: .22, s: .8 }); }
-        else if (h.jumps > 0 && h.coyote <= 0) { took("jump"); h.jumps--; h.vy = -325; h.cut = true; sfx("jump2"); fx("dust", h.x, h.y, { dur: .22, s: .8 }); bits(h.x, h.y, 6, { color: ["#d0ecfc", "#ffffff"], v: 40, g: 60, life: .35 }); }
+        if (h.coyote > 0 && !held("down")) { took("jump"); h.vy = -400; h.coyote = 0; h.ground = false; h.cut = true; sfx("jump"); fx("dust", h.x, h.y, { dur: .22, s: .8 }); }
+        else if (h.jumps > 0 && h.coyote <= 0) { took("jump"); h.jumps--; h.vy = -365; h.cut = true; sfx("jump2"); fx("dust", h.x, h.y, { dur: .22, s: .8 }); bits(h.x, h.y, 6, { color: ["#d0ecfc", "#ffffff"], v: 40, g: 60, life: .35 }); }
       }
       if (h.cut && h.vy < -130 && !held("jump")) h.vy = lerp(h.vy, -110, .5);
       if (h.vy >= 0) h.cut = false;

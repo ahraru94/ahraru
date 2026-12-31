@@ -22,7 +22,7 @@ function el(tag, cls, html) {
 
 // ---- 그림 ----
 const pics = {}, tints = {};
-// index.html에 적힌 판 번호(?v=4). 게임을 고치면 번호를 올려서 브라우저가 예전 파일을 섞어 쓰지 않게 한다 (style.css의 icons.png 번호도 함께)
+// index.html에 적힌 판 번호(?v=5). 게임을 고치면 번호를 올려서 브라우저가 예전 파일을 섞어 쓰지 않게 한다 (style.css의 icons.png 번호도 함께)
 const VER = ((document.currentScript && document.currentScript.src.match(/\?.*$/)) || [""])[0];
 const SHEETS = Object.keys(ART).filter((k) => !k.includes("@"));
 

@@ -322,7 +322,7 @@ const HAND = {
     h.move = { t: .12, vx: h.face * 380, vy: 0, inv: true, pose: "dash", each: () => addGhost(h, "150,110,230"), end: () => { poseFor("a1", .15); if (hasCombo("thousand")) later(.1, throwAll); } };
   },
   chook(p) {
-    const h = G.hero, at = chainAim(h), spot = at && chainSpot(at), to = spot || at, len = HOOK, ox = h.x, oy = h.y - 17;
+    const h = G.hero, tap = !!(input.aim && input.aim.tap), at = chainAim(h), onFoe = at && G.foes.some((f) => hittable(f) && touch(f, at.x, at.y, tap ? 12 : 6)), spot = at && !onFoe && chainSpot(at, tap ? 16 : 5), to = spot || at, len = HOOK, ox = h.x, oy = h.y - 17;
     let up = held("up"), dx, dy;
     if (to) {
       const a = Math.atan2(to.y - oy, to.x - ox);
@@ -338,21 +338,21 @@ const HAND = {
       if (hitF) break;
       if (d >= stop) { got = spot; gotD = stop; break; }
       if (wallAt(x, y)) { wall = true; break; }
-      if (!at && !got && d > 26 && (got = chainSpot({ x, y }, -6))) gotD = d;
+      if (!at && !got && d > 26 && (got = lineSpot(x, y, dy < -.4))) gotD = d;
     }
     if (hitF) got = null;
     if (got) { d = gotD; wall = false; }
+    if (wall) got = ledgeAt(ox + dx * d, oy + dy * d, dx, dy); // 벽 윗모서리 가까이에 걸리면 그 위로 올라선다
     const X = ox + dx * Math.min(d, len), Y = oy + dy * Math.min(d, len), box = got && got.box;
     sfx("chain");
     G.fx.push({ t: 0, dur: .32, x: X, y: Y, draw: (c, f) => { const k = f.t < .08 ? f.t / .08 : 1, tx = hitF && !hitF.dead ? hitF.x : box ? box.px : X, ty = hitF && !hitF.dead ? midY(hitF) : box ? box.py - 12 : Y; chainLine(c, h.x, h.y - 17, lerp(h.x, tx, k), lerp(h.y - 17, ty, k), evo() ? "#90f4e8" : null, evo() ? "#28b4c0" : null); draw(c, "fx", "hook", lerp(h.x, tx, k), lerp(h.y - 17, ty, k), { rot: Math.atan2(dy, dx) }); } });
     if (box) { poseFor("a1", .25); later(.08, () => yankBox(box, p)); return 1; }
     if (hitF && !hitF.boss && !hitF.fixed && !hitF.d.heavy) {
-      later(.08, () => { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, stun: .8 }); if (!hitF.dead) hitF.pull = { x: h.x + h.face * 24, y: h.y, t: .22 }; });
+      later(.08, () => { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, stun: .35 }); if (!hitF.dead) hitF.pull = { x: h.x + h.face * 24, y: h.y, t: .22 }; });
       poseFor("a1", .25);
     } else if (hitF || got || (wall && !(dy > .3 && d < 30))) {
-      const tx = hitF ? X - dx * (hitF.w + 8) : X - dx * 10, ty = hitF ? Math.min(Y + 14, floorY(X, Math.min(Y, hitF.y - 4))) : got ? Math.min(Y + 17, floorY(X, Y)) : Y + 17 - dy * 16, dist = Math.hypot(tx - h.x, ty - h.y), t = clamp(dist / 560, .06, .4);
-      h.move = { t, vx: (tx - h.x) / t, vy: (ty - h.y) / t, inv: true, steady: true, pose: "dash", each: () => addGhost(h, h.c.light), end: () => { h.jumps = 1; h.vy = got && up ? -230 : up ? -170 : -60; h.dashN = h.c.dash.n; if (got) { sfx("block"); bits(X, Y, 8, { color: ["#ffffff", "#c6cbd8", "#ffe890"], v: 80, life: .35 }); } if (hitF) { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, big: true }); fx("steel-s0", h.x, h.y, { dur: .18, flip: h.face < 0, s: 1.2 }); } } };
-      if (got) return 1.2;
+      const tx = hitF ? X - dx * (hitF.w + 8) : got && got.side ? got.side : got && got.land !== undefined ? got.x : X - dx * 10, ty = hitF ? Math.min(Y + 14, floorY(X, Math.min(Y, hitF.y - 4))) : got && got.land !== undefined ? got.land : got ? Math.min(Y + 17, floorY(X, Y)) : Y + 17 - dy * 16, dist = Math.hypot(tx - h.x, ty - h.y), t = clamp(dist / 560, .06, .4);
+      h.move = { t, vx: (tx - h.x) / t, vy: (ty - h.y) / t, inv: true, steady: true, pose: "dash", each: () => addGhost(h, h.c.light), end: () => { h.jumps = 1; if (got && got.land !== undefined && landOn(h, got)) return; h.vy = got && up ? -230 : up ? -170 : -60; h.dashN = h.c.dash.n; if (got) { sfx("block"); bits(X, Y, 8, { color: ["#ffffff", "#c6cbd8", "#ffe890"], v: 80, life: .35 }); } if (hitF) { hurtFoe(hitF, SKILLS.chook.d * p, { kind: "skill", push: 0, big: true }); fx("steel-s0", h.x, h.y, { dur: .18, flip: h.face < 0, s: 1.2 }); } } };
     } else return .3;
   },
   cjail(p) {
@@ -657,11 +657,58 @@ function chainAim(h, attack) {
   if (a.tap) a.on = false; // 손가락은 한 번 누를 때마다 한 번만
   return Math.hypot(at.x - h.x, at.y - h.y + 17) < 10 ? null : at;
 }
-// 이 자리에 사슬을 걸 만한 것: 상자와 항아리(box)는 끌려오고, 보물 상자와 기둥에는 내가 날아간다. more만큼 넉넉하게 찾는다
+// 이 자리에 사슬을 걸 만한 것 가운데 가장 가까운 것. 상자와 항아리(box)는 끌려오고, 나머지에는 내가 날아간다. 발판이면 land가 올라설 높이다. more만큼 넉넉하게 찾는다
 function chainSpot(at, more = 5) {
-  for (const t of G.things) if (!t.off && !t.yank && (t.kind === "pot" || (t.kind === "chest" && !t.open)) && Math.abs(t.px - at.x) < 15 + more && at.y > t.py - 30 - more && at.y < t.py + more) return { x: t.px, y: t.py - 12, box: t.kind === "pot" ? t : null };
-  for (const r of G.parts) for (const g of r.grips || []) if (Math.abs(g.x - at.x) < g.w + more && at.y > g.y0 - more && at.y < g.y1 + more) return { x: g.x, y: clamp(at.y, g.y0, g.y1) };
+  const h = G.hero;
+  let best = null, bd = more + .01;
+  const tryIt = (x0, y0, x1, y1, extra, q) => { const d = Math.max(x0 - at.x, at.x - x1, y0 - at.y, at.y - y1, 0) + extra; if (d < bd) { bd = d; best = q(); } };
+  for (const t of G.things) if (!t.off && !t.yank && (t.kind === "pot" || (t.kind === "chest" && !t.open))) tryIt(t.px - 15, t.py - 30, t.px + 15, t.py, 0, () => ({ x: t.px, y: t.py - 12, box: t.kind === "pot" ? t : null }));
+  for (const r of G.parts) {
+    for (const g of r.grips || []) tryIt(g.x - g.w, g.y0, g.x + g.w, g.y1, g.ring ? 0 : .5, () => ({ x: g.x, y: clamp(at.y, g.y0, g.y1) }));
+    for (const l of r.lifts) tryIt(l.px, l.py - 3, l.px + l.w * TILE, l.py + 9, .2, () => ({ x: clamp(at.x, l.px + 8, l.px + l.w * TILE - 8), y: l.py + 4, land: l.py, lift: l }));
+  }
+  for (let ty = Math.floor((at.y - more) / TILE); ty <= Math.floor((at.y + more) / TILE); ty++) for (let tx = Math.floor((at.x - more) / TILE); tx <= Math.floor((at.x + more) / TILE); tx++) {
+    if (!platAt(tx, ty) || (Math.abs(ty * TILE - h.y) < 4 && Math.abs(at.x - h.x) < 40)) continue; // 지금 딛고 선 자리는 뺀다
+    tryIt(tx * TILE, ty * TILE - 2, (tx + 1) * TILE, ty * TILE + 8, .3, () => ({ x: clamp(at.x, tx * TILE + 6, (tx + 1) * TILE - 6), y: ty * TILE + 4, land: ty * TILE }));
+  }
+  return best;
+}
+const platAt = (tx, ty) => WORLD.at(tx, ty) === PLAT && WORLD.at(tx, ty - 1) === AIR && !solidAt(tx, ty - 2);
+// 겨누지 않고 던진 사슬이 지나다 걸리는 것. 발판은 위로 던졌을 때만
+function lineSpot(x, y, up) {
+  for (const t of G.things) if (!t.off && !t.yank && (t.kind === "pot" || (t.kind === "chest" && !t.open)) && Math.abs(t.px - x) < 10 && y > t.py - 24 && y < t.py) return { x: t.px, y: t.py - 12, box: t.kind === "pot" ? t : null };
+  for (const r of G.parts) {
+    for (const g of r.grips || []) if (!g.soft && Math.abs(g.x - x) < (g.ring ? 14 : g.w - 6) && y > g.y0 && y < g.y1) return { x: g.x, y };
+    if (up) for (const l of r.lifts) if (x > l.px && x < l.px + l.w * TILE && Math.abs(y - l.py - 4) < 6) return { x, y, land: l.py, lift: l };
+  }
+  const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+  return up && platAt(tx, ty) ? { x, y, land: ty * TILE } : null;
+}
+// 벽 옆면의 윗모서리 두 칸 안에 걸렸으면 올라설 자리
+function ledgeAt(x, y, dx, dy) {
+  const s = Math.sign(dx), tx = Math.floor(x / TILE);
+  if (Math.abs(dx) < .2 || Math.floor((x - dx * 6) / TILE) === tx || dy > .3) return null;
+  for (let ty = Math.floor(y / TILE), k = 0; k < 3; k++, ty--) if (WORLD.at(tx, ty) === SOLID && WORLD.at(tx, ty - 1) === AIR && WORLD.at(tx, ty - 2) === AIR) return ty * TILE < G.hero.y - 6 ? { x: tx * TILE + 8, y, land: ty * TILE, side: (s > 0 ? tx * TILE : (tx + 1) * TILE) - s * (G.hero.hw + 1) } : null;
   return null;
+}
+// 날아간 끝에 발판 위로 올라선다
+function landOn(h, q) {
+  const l = q.lift, x = l ? clamp(h.x, l.px + 6, l.px + l.w * TILE - 6) : q.x, y = l ? l.py : q.land;
+  if (Math.hypot(h.x - x, h.y - y) > 30 || wallAt(x - h.hw, y - 4) || wallAt(x + h.hw, y - 4) || wallAt(x, y - 24)) return false;
+  Object.assign(h, { x, y, vx: 0, vy: 0, ground: true, coyote: .1, dashN: h.c.dash.n });
+  sfx("land");
+  fx("dust", x, y, { dur: .24, s: .8 });
+  return true;
+}
+// 쇠고리: 사슬지기일 때만 보인다
+const RING = [
+  "......######......", ".....#aaaaab#.....", ".....#abccbb#.....", ".....#abccbb#.....", ".....#bbbbbb#.....", "....###aabb###....", "...#aaa####bbb#...", "..#aa##....##bb#..", ".#aa#........#bb#.", ".#a#..........#b#.",
+  "#aa#..........#bb#", "#a#............#b#", "#a#............#b#", "#a#............#b#", "#aa#..........#bb#", ".#a#..........#b#.", ".#aa#........#bb#.", "..#aa##....##bb#..", "...#aabbbbbbbb#...", "....###bbbb###....", ".......####.......",
+];
+function drawRing(c, g) {
+  const x = Math.round(g.x), y = Math.round(g.y), far = Math.hypot(g.x - G.hero.x, g.y - G.hero.y + 17) > HOOK;
+  RING.forEach((row, b) => { for (let a = 0; a < row.length; a++) { const k = row[a]; if (k === ".") continue; c.fillStyle = k === "#" ? "#14121f" : k === "a" ? "#c6cbd8" : k === "b" ? "#7c839c" : far ? "#4a7c8c" : "#a4f2f2"; c.fillRect(x + a - 9, y + b - 12, 1, 1); } });
+  lightAt(x, y, far ? 16 : 30, "120,225,235", far ? .4 : .75);
 }
 // 끌려온 상자는 지나는 길의 적을 치고 부서진다
 function yankBox(t, p) {
@@ -686,7 +733,8 @@ function chainClick(h) {
   let go = i >= 0 && !(h.cds.chook > 0);
   if (go && !tap) {
     const at = chainAim(h), far = at && Math.hypot(at.x - h.x, at.y - h.y + 17), foe = at && G.foes.some((f) => hittable(f) && touch(f, at.x, at.y, 8));
-    go = !!at && far > 112 && far < HOOK + 14 && (foe || (!!chainSpot(at) && !foesNear(h.x, h.y - 17, 112).length));
+    const q = at && !foe && chainSpot(at);
+    go = !!at && far < HOOK + 14 && (foe ? far > 112 : !!q && far > (q.box ? 112 : 36) && !foesNear(h.x, h.y - 17, 112).length);
   }
   if (go) { took("attack"); input.aimed = 0; useHand(i); } else if (tap) input.tap.attack = true; // 갈고리를 아직 못 쓰면 그쪽으로 공격
 }

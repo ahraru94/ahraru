@@ -650,6 +650,7 @@ function render() {
   }
   for (const q of G.parts) for (const l of q.lamps) if (seen(l.x, 170, l.y)) lightAt(l.x, l.y, l.r * (1 + Math.sin(G.t * 9 + l.seed) * l.wob * .5 + Math.sin(G.t * 23 + l.seed * 3) * l.wob * .3), l.rgb, .95);
   for (const q of view) for (const s of q.signs) if (seen(q.x0 + s.x * TILE, 60)) label(q.x0 + s.x * TILE + 8, q.y0 + q.floor(s.x) * TILE - 41, s.text, "#ffe9c0", 7.5);
+  if (h && h.id === "chain" && lvOf("chook")) for (const q of view) for (const g of q.grips) if (g.ring && seen(g.x, 20, g.y)) drawRing(c, g);
   drawThings(c, seen, beat);
   for (const q of view) {
     for (const l of q.lifts) { draw(c, "props", "lift", l.px + l.w * 8, l.py, { sx: l.w * 16 / 48 }); lightAt(l.px + l.w * 8, l.py, 34, "110,235,225", .5); }
