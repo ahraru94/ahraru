@@ -417,6 +417,10 @@ function drawHeroOver(c, h) {
   if (h.sand > 0) draw(c, "fx", "bubble-sand", h.x, mid, { s: .94, a: .35 + .5 * h.sand / (h.max * .15) });
   if (h.asBat) { draw(c, "fx", "minibat" + (Math.floor(G.t * 14) % 2), h.x, mid, { s: 1.7, flip: h.face < 0 }); for (let i = 0; i < 4; i++) draw(c, "fx", "minibat" + (Math.floor(G.t * 14 + i) % 2), h.x + Math.cos(G.t * 7 + i * 1.6) * 20, mid + Math.sin(G.t * 9 + i * 1.6) * 13); }
   drawSkillsOver(c, h, mid);
+  if (G.t - (G.dropT || -9) < .05 && !h.dead) { // 바로 위에서 무엇이 떨어진다
+    const y = h.y - 46 + Math.sin(G.t * 22) * 3;
+    for (const [col, d, n] of [["#1a0a10", 2, 11], ["#ff3a30", 0, 9], ["#ffffff", -5, 5]]) { c.fillStyle = col; chevron(c, h.x, y + d, n); chevron(c, h.x, y + d + 1, n); }
+  }
 }
 
 // ---- 영혼 ---- 처음에는 몸 없이 떠다니다가 몸을 고른다

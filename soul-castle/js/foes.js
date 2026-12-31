@@ -247,14 +247,19 @@ function drawFoe(c, f) {
   if (f.slowT > 0 && !(f.flash > 0)) draw(c, f.d.sheet, name, f.x + shakeX, y, { ...o, tint: "#6ab4ff", a: .32 });
   if (f.d.light) lightAt(f.x, f.y - 24, f.d.light[1], f.d.light[0], .9);
 }
+// 붉은 바탕의 느낌표. s는 점 하나의 크기, 보스의 것은 화면 밖으로 나가지 않는다
+function bang(c, x, y, s, on) {
+  const box = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x + a * s), Math.round(y + b * s), w * s, h * s); };
+  box("#1a0a10", -2.5, -9, 5, 9); box("#1a0a10", -3.5, -8, 7, 7);
+  box(on ? "#ff3a30" : "#c81e24", -2.5, -8, 5, 7);
+  box("#ffffff", -.5, -7, 1, 3); box("#ffffff", -.5, -3, 1, 1);
+}
 function drawFoeOver(c, f) {
   if (f.dead || f.hide || f.asleep) return;
   const top = Math.round(f.y - f.h * (f.boss ? 1 : 1)) - 9, x = Math.round(f.x);
   if (f.tell > 0 && !f.quietTell) {
     // 곧 공격한다는 느낌표
-    const k = Math.floor(f.t * 14) % 2;
-    c.fillStyle = "#1a0a10"; c.fillRect(x - 3, top - 13, 6, 13);
-    c.fillStyle = k ? "#ffffff" : "#ff5a4a"; c.fillRect(x - 1, top - 12, 3, 7); c.fillRect(x - 1, top - 3, 3, 2);
+    bang(c, f.boss ? clamp(x, G.cam.x + 16, G.cam.x + G.view.w - 16) : x, f.boss ? Math.max(top - 2, G.cam.y + 62) : top, f.boss ? 3 : 2, Math.floor(f.t * 10) % 2);
   } else if (f.alert > 0) { c.fillStyle = "#1a0a10"; c.fillRect(x - 3, top - 13, 6, 13); c.fillStyle = "#ffe070"; c.fillRect(x - 1, top - 12, 3, 7); c.fillRect(x - 1, top - 3, 3, 2); }
   if (f.stun > 0) for (let i = 0; i < 3; i++) { const a = G.t * 6 + i * 2.1; c.fillStyle = i ? "#ffe070" : "#ffffff"; c.fillRect(Math.round(x + Math.cos(a) * 9), Math.round(top + Math.sin(a) * 3), 2, 2); }
   if (!f.boss && f.kind !== "dummy" && f.hp < f.max && G.t - (f.lastHit || -9) < 4) {
