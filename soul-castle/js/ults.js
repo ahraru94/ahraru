@@ -94,6 +94,7 @@ function ultStrikes(n, gap, look, o) {
   for (let i = 0; i < n; i++) later(i * gap, () => {
     const h = G.hero, L = ultSees(), f = L.length ? L[i % L.length] : null, x = f ? f.x + rnd(-10, 10) : clamp(h.x + rnd(-170, 170), G.room.x0 + 20, G.room.x1 - 20);
     look(x, f && f.fly ? midY(f) + 12 : floorY(x, (f ? f.y : h.y) - 12), i, f);
+    const A = ATTACK[h.id]; show(A.end, x, (f && f.fly ? midY(f) : floorY(x, (f ? f.y : h.y) - 12) - 17), toneOf(A), i % 2 ? 1 : -1, 1.3);
     ultDeal(1 / n, o);
   });
 }
@@ -119,6 +120,9 @@ function useUlt() {
   sfx("evolve"); shake(5);
   G.white = .35;
   fx("ring-gold", h.x, h.y - 6, { n: 0, dur: .6, s: 3 });
+  const T = toneOf(ATTACK[h.id]), Y = h.y - 18; // 온 화면에 펼쳐지는 마법진
+  SHAPE.sigil(h.x, Y, T, h.face, 1, 120, 9); SHAPE.seal(h.x, Y, T, -h.face, 1, 70, 7); SHAPE.pillar(h.x, Y, T, 1, 1, 26, 230); SHAPE.gather(h.x, Y, T, 1, 1, 30, 130); SHAPE.orbit(h.x, Y, T, h.face, 1, AURA[h.id], 9, 56); SHAPE.ripple(h.x, Y, T, 1, 1, 3, 150, 1);
+  later(.7, () => { SHAPE.rays(h.x, Y, T, 1, 1, 18, 150); SHAPE.flash(h.x, Y, T, 1, 1, 120); SHAPE.motif(h.x, Y, T, 1, 1.4, AURA[h.id], 18, 260); });
   for (let i = 0; i < 30; i++) { const a = rnd(0, TAU), r = 80; G.bits.push({ x: h.x + Math.cos(a) * r, y: h.y - 18 + Math.sin(a) * r, vx: -Math.cos(a) * r / .5, vy: -Math.sin(a) * r / .5, g: 0, t: 0, life: .5, size: 2, color: pick(["#ffe890", "#ffffff", `rgb(${h.c.light})`]), glow: true }); }
   later(.7, () => { if (!h.dead) { poseFor("cast1", .5); ULT[h.id](h); hudDirty(); } });
 }
@@ -249,7 +253,8 @@ function perform(extra) {
   // 쓸 곳이 없는 스킬이면 다른 것을 고른다
   for (let i = 0; i < 6; i++) {
     const id = pick(all), s = SKILLS[id], who = s.who || pick(CHAR_IDS.filter((k) => k !== "clown")), face = h.face, p = skillPower(3) * 1.15;
-    if ((s.kind === "hand" ? HAND : AUTO)[id](p, skillCount(s, 3), 3) === false) continue;
+    if (withCast(id, () => (s.kind === "hand" ? HAND : AUTO)[id](p, skillCount(s, 3), 3)) === false) continue;
+    flairCast(id);
     paintFx(.75, (c, q) => { const k = q.t / q.dur, a = clamp(Math.min(q.t * 9, (q.dur - q.t) * 6), 0, 1); draw(c, who, "e-" + (k < .35 ? "cast0" : "cast1"), px, z.y - Math.abs(Math.sin(k * Math.PI)) * 7, { flip: face < 0, a }); }, px, z.y, ["255,240,200", 40]);
     confetti(px, z.y - 40, 6, 80);
     say(px, z.y - 58, s.name + "!", "#ffe890", { size: 9, life: .9 });

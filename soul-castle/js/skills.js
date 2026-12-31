@@ -526,7 +526,8 @@ function useHand(i) {
   h.atkS = null;
   // 암살자는 공용 스킬을 쓰면서 앞으로 파고든다
   if (h.id === "assassin" && !k.who && s.id !== "charge") { h.inv = Math.max(h.inv, .25); for (let q = 0; q < 12; q++) { const x = h.x + h.face * 5; if (wallAt(x + h.face * 6, h.y - 6) || wallAt(x + h.face * 6, h.y - 24)) break; h.x = x; if (q % 3 === 0) addGhost(h, "150,110,230"); } }
-  const r = HAND[s.id](skillPower(s.lv), skillCount(k, s.lv), s.lv);
+  const before = h.move, r = withCast(s.id, () => { flairCast(s.id); return HAND[s.id](skillPower(s.lv), skillCount(k, s.lv), s.lv); });
+  castMove(h, before, s.id);
   h.cds[s.id] = typeof r === "number" ? r : cdOf(s);
   if (typeof r !== "number") { if (h.id === "mage") ultGain(1); if (inTent()) perform(true); }
   h.cdMax = h.cdMax || {};
@@ -544,7 +545,8 @@ function updateSkills(dt) {
   for (const s of myAutos()) {
     const k = SKILLS[s.id];
     if (k.always || h.cds[s.id] > 0) continue;
-    const r = AUTO[s.id](skillPower(s.lv), skillCount(k, s.lv), s.lv);
+    const r = withCast(s.id, () => AUTO[s.id](skillPower(s.lv), skillCount(k, s.lv), s.lv));
+    if (r !== false) flairCast(s.id);
     h.cds[s.id] = r === false ? .25 : cdOf(s);
     if (r !== false) { h.cdMax = h.cdMax || {}; h.cdMax[s.id] = h.cds[s.id]; h.popped = s.id; h.poppedT = G.t; }
   }
@@ -567,6 +569,7 @@ function tickBody(h, dt) {
   const mid = h.y - 18, run = G.run, on = evo();
   if (!run) return;
   tickNew(h, dt);
+  flairBody(h, dt);
   const touchRing = (n, r, sp, rad, dmg, key, gap, push) => { for (let i = 0; i < n; i++) { const a = G.t * sp + i / n * TAU, x = h.x + Math.cos(a) * r, y = mid + Math.sin(a) * r * .72; for (const f of G.foes) if (hittable(f) && !(f[key] > G.t) && touch(f, x, y, rad)) { f[key] = G.t + gap; hurtFoe(f, dmg, { kind: "skill", push, dir: Math.sign(f.x - h.x) || 1, quiet: true }); } } };
   if (orbits()) touchRing(orbits(), 34, 4, 9, SKILLS.orbitknife.d * skillPower(lvOf("orbitknife")), "orbT", .38, 16);
   if (flails()) touchRing(flails(), flailR(), 3.4, 13, SKILLS.cflail.d * skillPower(lvOf("cflail")), "flT", .6, 130);
@@ -582,6 +585,8 @@ function drawSkillsOver(c, h, mid) {
   drawChainMark(c, h);
   drawNew(c, h, mid);
   const no = orbits(), nf = flails();
+  if (no) orbitTrail(c, no, 34, 4, 5, "steel");
+  if (nf) orbitTrail(c, nf, flailR(), 3.4, 9, evo() ? "soul" : "steel");
   for (let i = 0; i < no; i++) { const a = G.t * 4 + i / no * TAU; draw(c, "fx", "knife", h.x + Math.cos(a) * 34, mid + Math.sin(a) * 34 * .72, { rot: a + Math.PI / 2 }); }
   for (let i = 0; i < nf; i++) { const a = G.t * 3.4 + i / nf * TAU, x = h.x + Math.cos(a) * flailR(), y = mid + Math.sin(a) * flailR() * .72; chainLine(c, h.x, mid, x, y); draw(c, "fx", "iron", x, y, { rot: a * 2 }); }
   const ng = lvOf("guide") ? skillCount(SKILLS.guide, lvOf("guide")) + (hasCombo("spiritwood") ? 2 : 0) : 0;

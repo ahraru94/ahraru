@@ -324,6 +324,8 @@ function doHit(h, a) {
   const s = a.s, tone = G.run && G.run.evo ? h.c.evoCol : h.c.col, col = ART.fx[tone + "-s00"] ? tone : "soul", big = h.s || 1;
   h.ghatUsed = false;
   h.shots++;
+  flairSwing(h, a);
+  G.basic = true;
   const slant = a.at && Math.abs(a.at.y - h.y + 17) > Math.abs(a.at.x - h.x) * .36;
   if (slant) chainHit(h, a, col); // 거의 옆으로 겨눴으면 원래 공격이 그대로 닿는다
   else if (s.box) {
@@ -341,6 +343,7 @@ function doHit(h, a) {
   if (lvOf("shadow")) shadowCopy(h, a);
   if (h.ghatUsed || (h.ghat && !s.box)) { h.ghat = false; }
   h.dashShot = 0;
+  G.basic = false;
   if (G.onAttack) G.onAttack();
 }
 

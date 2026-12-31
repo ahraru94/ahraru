@@ -8,7 +8,7 @@ const G = {
 };
 window.G = G;
 
-const later = (t, fn) => G.timers.push({ t, fn });
+const later = (t, fn) => { const id = G.cast; G.timers.push({ t, fn: id ? () => withCast(id, fn) : fn }); }; // 나중에 일어나도 어느 스킬인지 기억한다
 function shake(n) { G.cam.shake = Math.max(G.cam.shake, n * saved.set.shake); }
 function hitStop(t) { G.stop = Math.max(G.stop, t); }
 
@@ -18,7 +18,7 @@ function fx(base, x, y, o) {
   if (G.fx.length < 160) G.fx.push(f);
   return f;
 }
-const boom = (col, x, y, s, o) => fx(col + "-boom", x, y, { n: 6, dur: .38, s: s || 1, light: [BOOM_RGB[col] || "255,190,110", 60 * (s || 1)], ...o });
+const boom = (col, x, y, s, o) => (flairBoom(col, x, y, s), fx(col + "-boom", x, y, { n: 6, dur: .38, s: s || 1, light: [BOOM_RGB[col] || "255,190,110", 60 * (s || 1)], ...o }));
 const BOOM_RGB = { fire: "255,170,80", ice: "130,200,255", green: "170,240,110", soul: "120,240,230", violet: "200,150,255", gold: "255,215,120", sand: "250,215,150", red: "255,110,100", dark: "150,110,230" };
 
 function bits(x, y, n, o) {
@@ -36,7 +36,7 @@ function say(x, y, text, color, o) {
 
 // ---- 날아가는 것 ----
 function shoot(o) {
-  const s = { x: 0, y: 0, vx: 0, vy: 0, r: 6, life: 1.6, t: 0, dmg: 1, mine: true, pic: "orb", n: 1, fps: 12, pierce: 0, grav: 0, home: 0, wall: true, seen: new Map(), spin: 0, a: 0, ...o };
+  const s = { x: 0, y: 0, vx: 0, vy: 0, r: 6, life: 1.6, t: 0, dmg: 1, mine: true, pic: "orb", n: 1, fps: 12, pierce: 0, grav: 0, home: 0, wall: true, seen: new Map(), spin: 0, a: 0, cast: G.cast, basic: G.basic, ...o };
   if (o.mine === false) { s.mine = false; s.dmg *= foeDamage(); }
   if (G.shots.length < 220) G.shots.push(s);
   return s;
@@ -46,6 +46,7 @@ function updateShots(dt0) {
   const h = G.hero;
   for (const s of G.shots) {
     const dt = s.mine ? dt0 : dt0 * foeTime();
+    G.cast = s.cast;
     s.t += dt;
     if (s.wait > 0) { s.wait -= dt; continue; }
     if (s.home && s.t > (s.homeAfter || 0)) {
@@ -83,14 +84,15 @@ function updateShots(dt0) {
         if (hurtHero(s.dmg, s.x - s.vx, { shot: s }) !== "dodge") { gone = !s.through; if (s.onHero) s.onHero(s); }
       }
     }
-    if (gone) { s.off = true; if (s.end) s.end(s); else if (s.puff !== false) fx((s.mine ? "steel" : "red") + "-hit", s.x, s.y, { dur: .16, s: .7 }); }
+    if (gone) { s.off = true; if (s.mine) flairEnd(s); if (s.end) s.end(s); else if (s.puff !== false) fx((s.mine ? "steel" : "red") + "-hit", s.x, s.y, { dur: .16, s: .7 }); }
   }
+  G.cast = null;
   G.shots = G.shots.filter((s) => !s.off);
 }
 
 // ---- 자리에 남는 것 ---- 독 안개, 불길, 마법진
 function zone(o) {
-  const z = { x: 0, y: 0, w: 60, h: 30, life: 3, t: 0, every: .5, tick: 0, dmg: .3, mine: true, kind: "dot", ...o };
+  const z = { x: 0, y: 0, w: 60, h: 30, life: 3, t: 0, every: .5, tick: 0, dmg: .3, mine: true, kind: "dot", cast: G.cast, ...o };
   if (z.mine === false) z.dmg *= foeDamage();
   if (G.zones.length < 60) G.zones.push(z);
   return z;
@@ -100,7 +102,9 @@ function updateZones(dt0) {
   const h = G.hero;
   for (const z of G.zones) {
     const dt = z.mine ? dt0 : dt0 * foeTime();
+    G.cast = z.cast;
     z.t += dt;
+    if (z.mine) flairZone(z, dt);
     if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; }
     if (z.step) z.step(z, dt);
     if (z.t >= z.life) { z.off = true; if (z.end) z.end(z); continue; }
@@ -115,6 +119,7 @@ function updateZones(dt0) {
       }
     } else if (!h.dead && h.x + h.hw > box[0] && h.x - h.hw < box[2] && h.y > box[1] && h.y - h.h < box[3]) hurtHero(z.dmg, z.x, { zone: z });
   }
+  G.cast = null;
   G.zones = G.zones.filter((z) => !z.off);
 }
 
@@ -231,6 +236,7 @@ function hurtFoe(f, dmg, o = {}) {
   f.hp -= v;
   if (o.kind !== "dot" && G.t > (f.flashNext || 0)) { f.flash = .08; f.flashNext = G.t + (f.boss ? .3 : .16); }
   f.lastHit = G.t;
+  if (o.kind !== "dot") flairHit(f, o, crit);
   if (saved.set.numbers || tag) say(f.x, f.y - f.h - 2, tag ? tag + " " + v : String(v), tag === "대박!" ? "#ffe070" : o.kind === "dot" ? "#c8f090" : crit ? "#ffb04a" : "#ffffff", crit || tag === "대박!" ? { size: 11, life: .95 } : o.kind === "dot" ? { size: 7 } : null);
   if (o.kind !== "dot") {
     const x = clamp(o.from ? o.from.x : f.x, f.x - f.w, f.x + f.w);
@@ -518,6 +524,7 @@ function step(dt) {
   if (took("combos") && G.run) { openBook(); return; }
   if (took("map") && G.run && G.mode === "play") { openMap(); return; }
   if (G.stop > 0) { G.stop -= dt; return; }
+  G.cast = null;
   G.t += dt;
   if (G.run && !G.hero.dead) G.run.time += dt;
   if (G.run && G.mode === "play" && !G.boss && !G.locked && !G.run.guide && !G.run.way && !G.run.lostTold && (G.run.lost = (G.run.lost || 0) + dt) > 150) { G.run.lostTold = true; toast(`길을 모르겠으면 지도(${kbd("map")})에서 <b>길잡이</b>를 켜 보세요`, "map", true); }
@@ -544,6 +551,7 @@ function step(dt) {
 }
 
 function updateFx(dt) {
+  flairUpdate(dt);
   for (const f of G.fx) { f.t += dt; if (f.vx) f.x += f.vx * dt; if (f.vy) f.y += f.vy * dt; if (f.move) f.move(f, dt); }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const b of G.bits) { b.t += dt; b.vy += b.g * dt; if (b.drag) { b.vx *= 1 - b.drag * dt; b.vy *= 1 - b.drag * dt; } b.x += b.vx * dt; b.y += b.vy * dt; }
@@ -703,6 +711,7 @@ function render() {
   c.globalCompositeOperation = "lighter";
   if (saved.set.flash) for (const q of view) for (const l of q.lamps) if (seen(l.x, 60, l.y)) glow(c, l.x, l.y, l.r * .42, l.rgb, .16 + Math.sin(G.t * 11 + l.seed) * .02);
   c.globalCompositeOperation = "source-over";
+  flairDraw(c, cx, cy); // 적의 예고 표시(zone)와 총알보다 아래에 그린다
   for (const z of G.zones) if (z.draw && z.over) z.draw(c, z);
   for (const p of G.pets) if (p.over) drawPet(c, p);
   for (const l of G.loot) draw(c, "props", l.kind === "heart" ? "heart" : "shard" + (Math.floor(G.t * 10 + l.x) % 4), l.x, l.y);
@@ -859,6 +868,7 @@ function drawFx(c, f) {
 }
 
 function drawShot(c, s) {
+  flairTrail(c, s);
   if (s.draw) { s.draw(c, s); return; }
   const n = s.n > 1 ? Math.floor(s.t * s.fps) % s.n : s.n === 0 ? "" : s.frames ? Math.floor(s.t * s.fps) % s.frames : "";
   const rot = s.spin ? s.t * s.spin : s.noTurn ? 0 : Math.atan2(s.vy, s.vx);
