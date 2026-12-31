@@ -183,6 +183,7 @@ function openCrack(r, c, loud) {
 
 function breakPot(t) {
   t.off = true;
+  ironBite();
   (G.broken[t.room.id] = G.broken[t.room.id] || []).push(t.i); // 쉬기 전에는 다시 생기지 않는다
   sfx("crack");
   bits(t.px, t.py - 9, 14, { color: /barrel|crate/.test(t.pic) ? ["#b58353", "#85573a", "#ddb27c"] : ["#bc8c74", "#8c5e58", "#ecc8a0"], v: 110, vy: -60 });
@@ -253,7 +254,7 @@ function hurtFoe(f, dmg, o = {}) {
   if (o.kind !== "dot" && f.kind !== "dummy" && !f.boss) f.angry = true;
   if (o.kind === "hit") onHeroHit(f, v, o);
   else if (o.kind === "skill") onSkillHit(f, v, o);
-  if (f.hp <= 0) killFoe(f, o);
+  if (f.hp <= 0) { f.byCrit = crit; killFoe(f, o); }
   return v;
 }
 
@@ -298,9 +299,10 @@ function wakeRoom(r) {
     if (t.kind === "chest" && run && (run.open[t.id] || (r.id === "gate" && G.mode !== "tuto"))) q.open = true;
     G.things.push(q);
     if (t.kind === "dummy") spawnFoe("dummy", q.px, q.py, { room: r });
-    if (t.kind === "boss" && !(run && run.beat[t.who])) spawnBoss(t.who, q.px, q.py, r);
+    if (t.kind === "boss" && r.boss && !(run && run.beat[t.who])) spawnBoss(t.who, q.px, q.py, r);
   });
   if (run && run.clear[r.id] && r.waves) addArenaChest(r);
+  if (run && run.ores) for (const o of run.ores) if (o.room === r.id) addOre(r, o);
   if (r.boss && run && run.beat[r.boss]) bossPrize(r);
   r.spawns.forEach((s, i) => {
     // 다른 방까지 쫓아온 채 살아 있으면 또 만들지 않는다
@@ -334,7 +336,15 @@ function renewRooms() {
 function paintAhead() {
   let best = null, bd = 1e9;
   const x = G.room ? G.room.cx : 0, y = G.room ? G.room.cy : 0;
-  for (const id in ROOMS) { const r = ROOMS[id], d = Math.abs(r.cx - x) + Math.abs(r.cy - y) * 1.5; if (!r.pic && d < bd) { bd = d; best = r; } }
+  let all = 0, far = null, fd = 7;
+  for (const id in ROOMS) {
+    const r = ROOMS[id], d = Math.abs(r.cx - x) + Math.abs(r.cy - y) * 1.5;
+    if (!r.pic) { if (d < bd && d < 6) { bd = d; best = r; } continue; }
+    all += r.cw * r.ch;
+    if (!r.on && d > fd) { fd = d; far = r; }
+  }
+  // 성이 아주 커서 다 들고 있으면 기기의 기억 자리가 모자란다. 먼 방의 그림은 버렸다가 가까이 가면 다시 그린다
+  if (all > 70 && far) { far.pic.width = far.pic.height = 0; far.pic = null; }
   if (best) paintRoom(best);
   return !!best;
 }
@@ -757,7 +767,7 @@ function pathsFrom(id) {
 }
 // 길잡이: 가까운 안 가 본 방부터, 우두머리의 방은 둘레를 다 본 다음에, 그것도 없으면 남은 상자로
 function nextRoom(got) {
-  const run = G.run, want = (id) => { const r = ROOMS[id]; if (id === "gate") return null; if (r.boss && !run.beat[r.boss]) return 4; if (!run.seen[id]) return 0; return r.things.some((t) => t.kind === "chest" && !run.open[t.id]) || (r.waves && !run.open[id + ":arena"]) ? 30 : null; };
+  const run = G.run, want = (id) => { const r = ROOMS[id]; if (id === "gate") return null; if (r.den && !run.beat[r.den] && (r.boss || !run.seen[id])) return 4; if (!run.seen[id]) return 0; return r.things.some((t) => t.kind === "chest" && !run.open[t.id]) || (r.waves && !run.open[id + ":arena"]) ? 30 : null; };
   let best = null, cost = 50;
   for (const id in got) {
     const w = id === G.room.id ? null : want(id), far = got[id].far + (G.room.area === "hall" || ROOMS[id].area === G.room.area ? 0 : 8); // 한 구역을 마친 다음에 다른 구역으로
@@ -874,5 +884,6 @@ function drawThings(c, seen, beat) {
     else if (t.kind === "rest") { draw(c, "props", "fire" + beat % 4, t.px, t.py); lightAt(t.px, t.py - 40, 140 + Math.sin(G.t * 5) * 5, "110,235,225", 1); if (Math.random() < .08) bits(t.px, t.py - 50, 1, { rx: 9, color: ["#90f4e8", "#ffffff"], v: 6, vy: -34, g: -20, life: 1.2, glow: true }); }
     else if (t.kind === "shop") drawStall(c, t.px, t.py, beat);
     else if (t.kind === "body") drawBody(c, t);
+    else if (t.kind === "ore") { draw(c, "extra", "ore", t.px, t.py + 1); lightAt(t.px, t.py - 10, 40 + Math.sin(G.t * 3) * 6, "190,215,255", .9); if (Math.random() < .05) bits(t.px, t.py - 10, 1, { rx: 10, color: "#ffffff", v: 6, vy: -18, g: -10, life: .8, glow: true }); }
   }
 }

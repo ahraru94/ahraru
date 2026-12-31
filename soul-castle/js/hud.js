@@ -1,7 +1,7 @@
 // 화면 위에 늘 떠 있는 것: 체력, 물약, 스킬 칸, 진화 막대, 보스 체력, 알림
 "use strict";
 
-const ic = (id, cls) => { const p = ART.icons[id] || [0, 0]; return `<i class="ic ${cls || ""}" style="background-position:${p[0] / 11 * 100}% ${p[1] / 7 * 100}%"></i>`; };
+const ic = (id, cls) => { const q = ART.icons2[id]; if (q) return `<i class="ic ic2 ${cls || ""}" style="background-position:${q[0] / 11 * 100}% ${q[1] * 100}%"></i>`; const p = ART.icons[id] || [0, 0]; return `<i class="ic ${cls || ""}" style="background-position:${p[0] / 11 * 100}% ${p[1] / 7 * 100}%"></i>`; };
 const kindName = (s) => (s.kind === "auto" ? "자동" : "수동");
 const Josa = (word, a, b) => { const k = word.charCodeAt(word.length - 1) - 0xac00; return word + (k >= 0 && k <= 11171 && k % 28 ? a : b); }; // 받침에 따라 이/가, 을/를
 
@@ -38,11 +38,12 @@ function buildHud() {
     <div class="evo"><div class="et"></div><div class="es"></div></div>
     <div class="hands"></div>
     <div class="toasts"></div>
+    <div class="shout"></div>
     <div class="area"><b></b><span></span></div>
     <div class="btitle"><b></b><span></span></div>
     <div class="prompt" hidden></div>
     <div class="tuto" hidden><div class="tt"></div><button class="skip">튜토리얼 건너뛰기</button></div>`;
-  Object.assign(H, { hud, mini: $(".mini", hud), miniC: $(".mini canvas", hud), gear: $(".gear", hud), me: $(".me", hud), face: $(".face img", hud), who: $(".who", hud), hp: $(".hp b", hud), hpLate: $(".hp u", hud), hpShield: $(".hp s", hud), hpText: $(".hp span", hud), potion: $(".potion", hud), shards: $(".shards em", hud), autos: $(".autos", hud), boss: $(".bossbar", hud), tools: $(".tools", hud), goal: $(".goal", hud), evo: $(".evo", hud), hands: $(".hands", hud), toasts: $(".toasts", hud), area: $(".area", hud), btitle: $(".btitle", hud), prompt: $(".prompt", hud), tuto: $(".tuto", hud) });
+  Object.assign(H, { hud, shout: $(".shout", hud), mini: $(".mini", hud), miniC: $(".mini canvas", hud), gear: $(".gear", hud), me: $(".me", hud), face: $(".face img", hud), who: $(".who", hud), hp: $(".hp b", hud), hpLate: $(".hp u", hud), hpShield: $(".hp s", hud), hpText: $(".hp span", hud), potion: $(".potion", hud), shards: $(".shards em", hud), autos: $(".autos", hud), boss: $(".bossbar", hud), tools: $(".tools", hud), goal: $(".goal", hud), evo: $(".evo", hud), hands: $(".hands", hud), toasts: $(".toasts", hud), area: $(".area", hud), btitle: $(".btitle", hud), prompt: $(".prompt", hud), tuto: $(".tuto", hud) });
   // 손가락이나 마우스로도 누를 수 있게
   hud.addEventListener("pointerdown", (e) => {
     const b = e.target.closest("[data-tap]");
@@ -88,7 +89,19 @@ function drawHud(dt) {
   if (!H.boss.hidden !== !!b) { H.boss.hidden = !b; H.goal.hidden = !!b; }
   if (b) { const k = Math.max(0, b.hp / b.max) * 100; $(".bn", H.boss).textContent = b.d.name; $("b", H.boss).style.width = k + "%"; $("u", H.boss).style.width = k + "%"; }
   const evo = evoOf(run.who), wide = run.evo && run.who === "dokkaebi";
+  drawUlt(run, h);
   if (wide && H.evo.grow !== run.grow) { H.evo.grow = run.grow; $(".et", H.evo).textContent = CHARS[run.who].evo + " · 커진 힘 +" + run.grow + "%"; }
+}
+// 궁극기 칸: 진화하면 나타나고, 조건을 얼마나 채웠는지와 다시 쓸 때까지를 보여 준다
+function drawUlt(run, h) {
+  const b = $(".ult", H.hands), U = ULTS[run.who];
+  if (!run.evo || !b) return;
+  const on = ultOpen(), n = ultN(), all = ultMax(run.who), cd = h.cds.ult || 0, v = Math.round((on ? cd / U.cd : 1 - n / all) * 100), text = on ? (cd > .05 ? Math.ceil(cd) : "") : `${n}/${all}`, key = on + "|" + v + "|" + text;
+  if (H.evo.ult === key) return;
+  H.evo.ult = key;
+  for (const e of [b, $("#touch .ult")]) if (e) { e.style.setProperty("--cd", v + "%"); $("em", e).textContent = text; e.classList.toggle("shut", !on); e.classList.toggle("full", on && cd <= .05); }
+  const es = $(".es", H.evo);
+  es.innerHTML = on ? "" : `<span class="ubar" title="${U.need}"><i style="width:${n / all * 100}%"></i><b>${U.unit} ${n}/${all}</b></span>`;
 }
 
 // 스킬이 바뀌었을 때 통째로 다시 그린다
@@ -99,7 +112,8 @@ function fullHud() {
   H.me.classList.toggle("evolved", run.evo);
   const autos = myAutos(), hands = myHands();
   H.autos.innerHTML = Array.from({ length: AUTO_MAX }, (_, i) => { const s = autos[i]; return s ? `<div class="slot auto${SKILLS[s.id].who ? " own" : ""}" data-id="${s.id}" title="${SKILLS[s.id].name}: ${SKILLS[s.id].info}">${ic(s.id)}<b>${s.lv}</b></div>` : `<div class="slot empty"></div>`; }).join("");
-  H.hands.innerHTML = [0, 1, 2].map((i) => { const s = hands[i]; return s ? `<button class="slot hand${SKILLS[s.id].who ? " own" : ""}" data-id="${s.id}" data-tap="s${i}" title="${SKILLS[s.id].name}: ${SKILLS[s.id].info}">${ic(s.id)}<em></em><kbd>${keyName("s" + i)}</kbd><small>${SKILLS[s.id].name}</small></button>` : `<div class="slot hand empty"><kbd>${keyName("s" + i)}</kbd></div>`; }).join("");
+  H.hands.innerHTML = [0, 1, 2].map((i) => { const s = hands[i]; return s ? `<button class="slot hand${SKILLS[s.id].who ? " own" : ""}" data-id="${s.id}" data-tap="s${i}" title="${SKILLS[s.id].name}: ${SKILLS[s.id].info}">${ic(s.id)}<em></em><kbd>${keyName("s" + i)}</kbd><small>${SKILLS[s.id].name}</small></button>` : `<div class="slot hand empty"><kbd>${keyName("s" + i)}</kbd></div>`; }).join("") + (run.evo ? `<button class="slot hand ult" data-tap="ult" title="${ULTS[run.who].name} ${ULTS[run.who].info}">${ic("ult")}<em></em><kbd>${keyName("ult")}</kbd><small>궁극기</small></button>` : "");
+  H.evo.ult = null;
   const e = evoOf(run.who), n = e.need.filter((k) => lvOf(k)).length;
   H.evo.classList.toggle("done", run.evo);
   $(".et", H.evo).innerHTML = run.evo ? c.evo : `${c.evo} 진화 <b>${n}/3</b>`;
@@ -128,7 +142,7 @@ function roomPlan(r) {
   return (r.plan = pic);
 }
 // 지도에 나오는 방: 가 본 방과 그 이웃. 왕의 탑은 열리고 나서 보인다
-const knownRooms = (run) => { const set = new Set(Object.keys(run.seen).filter((id) => ROOMS[id] && MAP_COL[ROOMS[id].area])); for (const id of [...set]) for (const d of ROOMS[id].doors) if (d.to !== "t1" || towerOpen()) set.add(d.to); return set; };
+const knownRooms = (run) => { const set = new Set(Object.keys(run.seen).filter((id) => ROOMS[id] && MAP_COL[ROOMS[id].area])); for (const id of [...set]) for (const d of ROOMS[id].doors) if (d.to !== "t1" || towerOpen()) set.add(d.to); if (run.who === "iron" && run.ores && !ultOpen()) for (const o of run.ores) set.add(o.room); return set; };
 const mapSpot = (h) => [WX + h.x / (COLS * TILE), WY + (h.y - 20) / VIEW_H]; // 주인공이 지도의 어디쯤인지
 const MINI = { w: 66, h: 40, cw: 14, ch: 10, k: 3 };
 function drawMini() {
@@ -151,7 +165,8 @@ function drawMini() {
       if (t.kind === "rest") dot(x, y, 2.4, "#5ce8dc");
       if (t.kind === "shop") dot(x, y, 2.4, "#ff9a4a");
     }
-    if (r.boss && !run.beat[r.boss]) dot(r.cx + r.cw / 2, r.cy + r.ch / 2, 3.4, "#ff4a5a");
+    if (r.den && !run.beat[r.den] && !seen) { c.globalAlpha = .6; dot(r.cx + r.cw / 2, r.cy + r.ch / 2, 3.4, "#ff9a5a"); c.globalAlpha = 1; } else if (r.boss && !run.beat[r.boss]) dot(r.cx + r.cw / 2, r.cy + r.ch / 2, 3.4, "#ff4a5a");
+    if (run.ores && !ultOpen() && run.ores.some((o) => o.room === id)) dot(r.cx + r.cw / 2, r.cy + r.ch * .7, 2.8, "#c8d8ff");
     if (run.way === id) dot(r.cx + r.cw / 2, r.cy + r.ch / 2, 3, "#ffe070");
   }
   if (G.t % .7 < .5) { dot(hx, hy, 3.6, "#1a1026"); dot(hx, hy, 2.4, "#ffffff"); }
@@ -162,7 +177,7 @@ function goalText() {
   if (G.mode === "tuto") return "";
   const left = ["warden", "vine", "wizard"].filter((b) => !run.beat[b]);
   if (run.beat.king) return "성의 저주가 풀렸어요";
-  if (!left.length) return G.room.area === "tower" ? "<b>목표</b> 왕좌의 방으로 가기" : "<b>목표</b> 큰 홀의 천장 문으로 왕의 탑에 올라가기";
+  if (!left.length) return G.room.area === "tower" ? "<b>목표</b> 탑 어딘가에 숨은 왕 찾기" : "<b>목표</b> 큰 홀의 천장 문으로 왕의 탑에 올라가기";
   return `<b>목표</b> ${left.map((b) => ({ warden: "감옥", vine: "정원", wizard: "도서관" })[b]).join(" · ")}의 우두머리 <b>${3 - left.length}/3</b>`;
 }
 

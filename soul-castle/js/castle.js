@@ -5,12 +5,12 @@
 const room = (...a) => new Room(...a);
 
 // ---- 영혼의 뜰과 성문 앞 ----
-room("lobby", "lobby", -9, -9, 3, 1, "영혼의 뜰", (b) => {
+room("lobby", "lobby", WX, WY, 4, 1, "영혼의 뜰", (b) => {
   CHAR_IDS.forEach((id, i) => b.T("body", 12 + i * 8 + (i > 5 ? 8 : 0), undefined, { who: id }));
   b.D("stall", 60); b.live.push({ pic: "merchant", x: 60, y: 15, behind: true });
-  b.D("crates", 5); b.D("crate", 113); b.D("barrel", 116); b.D("sign", 9);
-  for (const x of [16, 32, 48, 72, 88, 104]) b.live.push({ pic: "chand", x, y: 2 });
-  for (const x of [24, 40, 80, 96]) b.D("banner-hall", x, 4);
+  b.D("crates", 5); b.D("crate", 154); b.D("barrel", 156); b.D("sign", 9);
+  for (const x of [16, 32, 48, 72, 88, 104, 120, 136]) b.live.push({ pic: "chand", x, y: 2 });
+  for (const x of [24, 40, 80, 96, 112, 128, 144]) b.D("banner-hall", x, 4);
 });
 
 room("gate", "gate", -7, 0, 6, 1, "성문 앞", (b) => {
@@ -67,13 +67,13 @@ room("p8", "prison", 0, 4, 2, 1, "뼈 창고", (b) => {
   b.P(25, 11, 6); b.P(11, 8, 7); b.P(16, 5, 9); b.B(40, 12, 9, 3); b.P(52, 9, 7); b.B(62, 13, 5, 2);
   b.F("skeleton", 30); b.F("bonearcher", 45, 11); b.F("jailer", 56); b.F("bat", 50, 5); b.F("skeleton", 70); b.F("bonearcher", 55, 8); b.POT(6, 34, 42, 64, 73);
 });
-room("p9", "prison", 2, 4, 1, 1, "간수장의 문 앞", (b) => { b.B(16, 13, 8, 2); b.F("jailer", 24); b.F("jailer", 30); b.F("bonearcher", 20, 12); b.POT(7, 10, 34); });
+room("p9", "prison", 2, 4, 1, 1, "해골 문 앞", (b) => { b.B(16, 13, 8, 2); b.F("jailer", 24); b.F("jailer", 30); b.F("bonearcher", 20, 12); b.POT(7, 10, 34); });
 room("p10", "prison", -1, 3, 1, 2, "버려진 우물", (b) => {
   b.P(24, 29, 8); b.P(11, 25, 8); b.P(24, 21, 7); b.P(12, 18, 7); b.P(25, 16, 7); b.P(6, 11, 7); b.C(8, 10); b.P(17, 13, 4);
   b.F("bat", 16, 14); b.F("bat", 26, 26); b.F("skeleton", 12); b.F("skeleton", 28, 28); b.POT(5, 9, 33);
 });
-room("pb", "prison", 3, 4, 2, 1, "간수장의 방", (b) => { b.P(12, 11, 7); b.P(61, 11, 7); b.T("boss", 54, undefined, { who: "warden" }); }, { boss: "warden" });
-room("x1", "prison", 4, 2, 1, 1, "무너진 길", (b) => { b.P(9, 11, 6); b.P(24, 8, 7); b.P(15, 5, 8); b.S(22, 9); b.F("mushroom", 13); b.F("bat", 28, 5); b.C(35); b.POT(5); });
+room("pb", "prison", 3, 4, 2, 1, "낡은 처형대", (b) => { b.P(12, 11, 7); b.P(61, 11, 7); b.T("boss", 54, undefined, { who: "warden" }); }, { den: "warden" });
+room("x1", "prison", 4, 2, 1, 1, "무너진 길", (b) => { b.P(9, 11, 6); b.P(24, 8, 7); b.P(15, 5, 8); b.P(31, 11, 5); b.S(22, 7); b.F("mushroom", 13); b.F("bat", 28, 5); b.C(35); b.POT(5); });
 room("x2", "library", -1, 1, 1, 1, "비밀 계단", (b) => { b.P(24, 11, 7); b.P(10, 8, 8); b.P(16, 5, 9); b.F("ink", 14); b.F("bat", 30, 6); b.POT(5, 8, [12, 7], [27, 10]); });
 
 // ---- 달빛 정원 ----
@@ -103,7 +103,7 @@ room("g7", "garden", 5, 1, 2, 1, "땅속 온실", (b) => {
 room("g8", "garden", 4, 1, 1, 1, "잊힌 꽃방", (b) => { b.B(36, 2, 2, 9); b.CR(36, 11, 2, 4); b.C(8, undefined, 1); b.POT(12, 15, 30); b.P(24, 11, 6); b.D("rosebush", 30); });
 room("g9", "garden", 7, 1, 1, 1, "독꽃밭", (b) => { b.P(24, 11, 7); b.P(10, 8, 8); b.P(16, 5, 9); b.F("flower", 12); b.F("flower", 27, 10); b.F("hornet", 30, 5); b.F("mushroom", 30); b.C(35); b.POT(6); });
 room("g10", "garden", 8, -1, 1, 1, "가시 시험", (b) => { b.S(9, 21); b.P(8, 12, 3); b.P(14, 9, 3); b.P(20, 11, 3); b.P(26, 8, 3); b.C(35, undefined, 1); b.F("hornet", 17, 5); b.F("hornet", 28, 4); b.POT(33); }, OUT);
-room("gb", "garden", 8, 0, 2, 1, "덩굴 괴물의 뜰", (b) => { b.P(12, 11, 8); b.P(35, 10, 8); b.P(60, 11, 8); b.T("boss", 58, undefined, { who: "vine" }); }, { open: true, roof: true, boss: "vine" });
+room("gb", "garden", 8, 0, 2, 1, "가시 울타리 뜰", (b) => { b.P(12, 11, 8); b.P(35, 10, 8); b.P(60, 11, 8); b.T("boss", 58, undefined, { who: "vine" }); }, { open: true, roof: true, den: "vine" });
 
 // ---- 금지된 도서관 ----
 room("l1", "library", -2, -1, 2, 1, "도서관 입구", (b) => {
@@ -125,13 +125,13 @@ room("l6", "library", -6, -2, 1, 2, "책 두레박", (b) => {
   b.F("ink", 28); b.F("book", 20, 12); b.F("book", 14, 21); b.F("librarian", 28, 6); b.F("candle", 18, 15); b.POT(35, [12, 7]);
 });
 room("l7", "library", -6, -3, 2, 1, "별 보는 회랑", (b) => {
-  b.P(28, 11, 7); b.P(37, 8, 9); b.B(52, 12, 6, 3); b.P(61, 9, 7);
+  b.P(28, 11, 7); b.P(37, 8, 9); b.B(52, 12, 6, 3); b.P(61, 9, 7); b.P(22, 8, 6); b.P(9, 11, 7); b.P(15, 5, 8);
   b.F("librarian", 32, 6); b.F("candle", 44); b.F("book", 48, 5); b.F("ink", 55, 11); b.F("librarian", 64, 5); b.F("candle", 10); b.C(43, 7); b.POT(6, 26, 60, 74); b.D("globe", 70);
 });
-room("l8", "library", -4, -3, 1, 1, "어지러운 연구실", (b) => { b.D("desk", 11); b.D("bookpile", 30); b.F("ink", 13); b.F("candle", 27); b.F("book", 22, 5); b.B(36, 2, 2, 9); b.CR(36, 11, 2, 4); b.POT(6, 33); b.P(7, 11, 6); b.P(27, 10, 6); });
+room("l8", "library", -4, -3, 1, 1, "어지러운 연구실", (b) => { b.D("desk", 11); b.D("bookpile", 30); b.F("ink", 13); b.F("candle", 27); b.F("book", 22, 5); b.B(36, 2, 2, 9); b.CR(36, 11, 2, 4); b.POT(6, 33); b.P(7, 11, 6); b.P(27, 10, 6); b.P(15, 7, 9); });
 room("l9", "library", -3, -3, 1, 1, "숨겨진 서고", (b) => { b.C(29, undefined, 1); b.POT(8, 12, 33, 35); b.D("bookpile", 25); b.D("ladder", 10); });
 room("l10", "library", -7, -2, 1, 1, "흔들리는 발판", (b) => { b.S(8, 23); b.L(27, 12, 4, 21, 12, 2.6); b.L(13, 11, 4, 18, 9, 3); b.P(8, 11, 3); b.C(4, undefined, 1); b.F("book", 20, 4); b.F("book", 12, 5); });
-room("lb", "library", -8, -3, 2, 1, "미친 마법사의 방", (b) => { b.P(12, 11, 8); b.P(35, 8, 9); b.P(60, 11, 8); b.D("desk", 40); b.D("globe", 47); b.T("boss", 26, undefined, { who: "wizard" }); }, { boss: "wizard" });
+room("lb", "library", -8, -3, 2, 1, "어질러진 실험실", (b) => { b.P(12, 11, 8); b.P(35, 8, 9); b.P(60, 11, 8); b.D("desk", 40); b.D("globe", 47); b.T("boss", 26, undefined, { who: "wizard" }); }, { den: "wizard" });
 
 // ---- 왕의 탑 ----
 room("t1", "tower", 0, -2, 1, 2, "탑의 바닥", (b) => {
@@ -148,7 +148,7 @@ room("t3", "tower", 3, -3, 1, 2, "바람 부는 나선 계단", (b) => {
 });
 room("t4", "tower", 1, -3, 2, 1, "왕의 마지막 시험", (b) => { b.P(14, 11, 8); b.P(36, 9, 9); b.P(58, 11, 8); b.ARENA(["royal", "courtmage", "gargoyle", "royal"], ["lancer", "gargoyle", "courtmage", "royal", "lancer"], ["royal", "gargoyle", "lancer*", "courtmage", "royal"]); });
 room("t5", "tower", 0, -3, 1, 1, "왕좌 아래 쉼터", (b) => { b.T("rest", 30); b.P(25, 11, 6); b.P(11, 8, 7); b.P(16, 5, 9); b.D("statue", 7); }, { rest: true });
-room("tb", "tower", 0, -4, 2, 1, "왕좌의 방", (b) => { b.P(28, 11, 7); b.P(60, 11, 7); b.D("throne", 72); b.T("boss", 66, undefined, { who: "king" }); for (const x of [30, 48, 64]) b.D("stained", x, 7); }, { boss: "king" });
+room("tb", "tower", 0, -4, 2, 1, "빈 왕좌의 방", (b) => { b.P(28, 11, 7); b.P(60, 11, 7); b.D("throne", 72); b.T("boss", 66, undefined, { who: "king" }); for (const x of [30, 48, 64]) b.D("stained", x, 7); }, { den: "king" });
 room("ts", "tower", 3, -4, 1, 1, "왕의 보물 창고", (b) => { b.C(31, undefined, 1); b.POT(7, 9, 11, 27, 34, 36); b.D("crates", 5); b.D("armor", 14); });
 
 for (const l of ["gate e1 8", "e1 hall", "e1 l1", "e1 x2", "hall h2", "hall g1", "hall p1", "hall t1", "p1 p2", "p1 p5", "p1 p6", "p1 x2", "p6 p7", "p2 p3", "p3 p4", "p3 x1", "p4 p5", "p5 p8", "p5 p10", "p10 p8", "p8 p9", "p9 pb", "x1 g8",
@@ -156,7 +156,4 @@ for (const l of ["gate e1 8", "e1 hall", "e1 l1", "e1 x2", "hall h2", "hall g1",
   "l1 l2", "l2 l3", "l2 l4", "l2 l9", "l3 l6", "l4 l5", "l4 l8", "l5 l6", "l6 l7", "l6 l10", "l7 l8", "l7 lb", "l8 l9",
   "t1 t2", "t2 t3", "t3 t4", "t3 ts", "t4 t5", "t5 tb"]) link(...l.split(" "));
 
-const BOSS_ROOMS = { warden: "pb", vine: "gb", wizard: "lb", king: "tb" };
-const RESTS = ["hall", "p5", "g5", "l4", "t5"];
-const CASTLE = Object.values(ROOMS).filter((r) => r.area !== "gate" && r.area !== "lobby"); // 성 안의 방들
-const CHEST_TOTAL = CASTLE.reduce((n, r) => n + r.things.filter((t) => t.kind === "chest").length + (r.waves ? 1 : 0), 0);
+// 깊은 곳의 방들과 우두머리의 자리는 castle2.js에 있다

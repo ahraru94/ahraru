@@ -2,7 +2,7 @@
 "use strict";
 
 function newRun(who, diff) {
-  return { who, diff: diff || saved.set.diff, seed: Math.floor(Math.random() * 1e6), skills: [{ id: CHARS[who].skills[0], lv: 1 }], potions: 3, potMax: 3, shards: 0, hpUp: 0, rest: "hall", lit: { hall: 1 }, open: {}, beat: {}, clear: {}, crack: {}, seen: {}, dead: {}, told: {}, evo: false, guide: (diff || saved.set.diff) === "easy", time: 0, deaths: 0, kills: 0, grow: 0, picks: 0 };
+  return { who, diff: diff || saved.set.diff, dens: pickDens(), seed: Math.floor(Math.random() * 1e6), skills: [{ id: CHARS[who].skills[0], lv: 1 }], potions: 3, potMax: 3, shards: 0, hpUp: 0, rest: "hall", lit: { hall: 1 }, open: {}, beat: {}, clear: {}, crack: {}, seen: {}, dead: {}, told: {}, evo: false, guide: (diff || saved.set.diff) === "easy", time: 0, deaths: 0, kills: 0, grow: 0, picks: 0 };
 }
 
 function newHero(id) {
@@ -14,9 +14,9 @@ function newHero(id) {
 function recount(full) {
   const h = G.hero, r = G.run, c = h.c, old = h.max;
   h.combos = new Set(combosFor(h.id).filter((k) => !k.evo && k.need.every((n) => lvOf(n))).map((k) => k.id));
-  h.max = Math.round(c.hp * (r.evo ? 1.25 : 1) * (lvOf("fstitch") ? 1.05 + .05 * lvOf("fstitch") : 1) + r.hpUp);
-  h.atk = c.atk * (r.evo ? 1.22 : 1) * (1 + (r.atkUp || 0));
-  h.critRate = .06 + (r.evo ? .04 : 0);
+  h.max = Math.round(c.hp * (r.evo ? 1.25 : 1) * ultUp() * (lvOf("fstitch") ? 1.05 + .05 * lvOf("fstitch") : 1) + r.hpUp);
+  h.atk = c.atk * (r.evo ? 1.22 : 1) * ultUp() * (1 + (r.atkUp || 0));
+  h.critRate = .06 + (r.evo ? .04 : 0) + (ultOpen() ? .04 : 0);
   if (full) h.hp = h.max; else h.hp = Math.min(h.max, h.hp + Math.max(0, h.max - old));
   hudDirty(true);
 }
@@ -34,7 +34,7 @@ const cheer = () => { const c = G.run && G.run.cheer; return c && c.n > 1 && G.r
 // 지금 때리면 얼마나 세질까
 function heroPower(f, o) {
   const h = G.hero, b = h.buff;
-  let k = 1 + cheer();
+  let k = (1 + cheer()) * powerK(f);
   if (h.id === "gumiho") k *= 1 + .03 * Math.min(9, G.run.skills.length);
   if (h.id === "dokkaebi" && G.run.evo) k *= 1 + G.run.grow / 100;
   const will = lvOf("kwill");
@@ -49,7 +49,7 @@ function heroPower(f, o) {
   if (o.kind === "hit" && h.ghat) { k *= 2; h.ghatUsed = true; }
   return k;
 }
-const haste = () => { const h = G.hero; return 1 + (h.id === "werewolf" ? (G.run.evo ? 5 : h.frenzyT > 0 ? h.frenzy : 0) * .06 : 0); };
+const haste = () => { const h = G.hero; return 1 + (h.id === "werewolf" ? (G.run.evo ? 5 : h.frenzyT > 0 ? h.frenzy : 0) * .06 : 0) + (h.buff.moon > 0 ? .45 : 0) + (ultOpen() ? .05 : 0); };
 
 function healHero(n, quiet) {
   const h = G.hero;
@@ -60,7 +60,7 @@ function healHero(n, quiet) {
   hudDirty();
 }
 // 피해의 일부만큼 되찾기 (한 번에 너무 많이 차지 않게)
-function leech(v, k) { const h = G.hero; h.hp = Math.min(h.max, h.hp + Math.min(v * k, h.max * .04)); hudDirty(); }
+function leech(v, k) { const h = G.hero; h.hp = Math.min(h.max, h.hp + Math.min(v * k, h.max * .04)); if (h.id === "vampire") ultGain(Math.min(v * k, h.max * .04)); hudDirty(); }
 
 // ---- 맞기 ----
 function hurtHero(dmg, fromX, o = {}) {
@@ -80,6 +80,7 @@ function hurtHero(dmg, fromX, o = {}) {
     say(h.x, h.y - 38, "막았어요!", "#d0ecfc");
     fx("bubble-" + (r && r.evo ? "gold" : "ice"), h.x, h.y - 18, { n: 0, dur: .3 });
     if (r && r.evo) healHero(h.max * .03);
+    ultGain(1);
     return "block";
   }
   const run = r || newRun("knight");
@@ -87,6 +88,7 @@ function hurtHero(dmg, fromX, o = {}) {
   const thorn = lvOf("thornmail");
   if (thorn) v *= .92 - .03 * (thorn - 1);
   if (h.id === "franken") v *= .85;
+  v *= guardK();
   if (G.mode === "tuto") v = Math.min(v, h.hp - 1, 8);
   v = Math.max(1, Math.round(v));
   if (thorn) { hitCircle(h.x, h.y - 16, 58, SKILLS.thornmail.d * skillPower(thorn), { kind: "skill", push: 130 }); fx("ring-green", h.x, h.y - 2, { n: 0, dur: .3, s: 1.3 }); }
@@ -97,6 +99,7 @@ function hurtHero(dmg, fromX, o = {}) {
     let rest = v - a;
     const s = Math.min(h.sand, rest);
     h.sand -= s;
+    if (h.id === "sandman") ultGain(s);
     rest -= s;
     if (G.t - (h.blockT || -9) > 1.2) { h.blockT = G.t; say(h.x, h.y - 36, "막았어요", "#a4d8ff"); }
     if (rest <= 0) { h.inv = .35; h.calm = 0; sfx("block"); hudDirty(); return "hit"; }
@@ -110,7 +113,7 @@ function hurtHero(dmg, fromX, o = {}) {
   sfx("hurt");
   shake(4);
   hitStop(.06);
-  if (h.id !== "franken" && !(h.move && h.move.steady)) { h.hurtT = .2; h.vx = dir * 150; h.vy = -140; h.atkS = null; if (h.move && h.move.end) h.move.end(true); h.move = null; h.dashing = false; }
+  if (h.id !== "franken" && !(h.buff.giant > 0) && !(h.move && h.move.steady)) { h.hurtT = .2; h.vx = dir * 150; h.vy = -140; h.atkS = null; if (h.move && h.move.end) h.move.end(true); h.move = null; h.dashing = false; }
   if (r) r.hurt = (r.hurt || 0) + v;
   if (h.hp <= 0) dieHero(dir);
   hudDirty();
@@ -193,6 +196,7 @@ function updateHero(dt) {
   if (!lock) {
     if (wants("dash") && h.dashCd <= 0 && h.dashN > 0 && !(h.move && !h.dashing) && took("dash")) startDash(ix);
     for (let i = 0; i < 3; i++) if (wants("s" + i) && !(h.move && !h.dashing) && took("s" + i)) useHand(i);
+    if (took("ult")) useUlt();
     if (took("potion")) drinkPotion();
     chainClick(h);
   }
@@ -332,6 +336,7 @@ function doHit(h, a) {
     if (s.quake) { shake(3 * s.quake + 1); fx("dust", h.x + h.face * 34, h.y, { dur: .3, s: 1.3 }); if (h.ground) { fx("steel-wave", h.x + h.face * 44, h.y, { n: 3, dur: .22, flip: h.face < 0 }); sfx("slam"); } }
     if (n && s.big) shake(2.5);
     attackExtra(h, a, col);
+    if (h.id === "echo") echoWave(h, a);
   } else heroShot(h, s, 1, h.x, h.y, h.face);
   if (lvOf("shadow")) shadowCopy(h, a);
   if (h.ghatUsed || (h.ghat && !s.box)) { h.ghat = false; }
@@ -353,6 +358,7 @@ function heroShot(h, s, k, x, y, face, soft) {
   if (h.id === "archer" && h.dashShot > 0 && !soft) { dmg *= 2; fx("gold-hit", ox, oy, { dur: .2, s: 1.2 }); }
   const go = (o) => { const v = o.v; shoot({ x: ox, y: oy, vx: Math.cos(ang + (o.off || 0)) * v, vy: Math.sin(ang + (o.off || 0)) * v, dmg, kind: soft ? "skill" : "hit", light: [h.c.light, 34], ...o }); };
   if (s.shot === "arrow") go({ pic: evo ? "arrow2" : "arrow", n: 0, v: 590, r: 7, life: .62 });
+  else if (SHOTS2[s.shot]) SHOTS2[s.shot](go, !!s.big, dmg, evo);
   else if (s.shot === "arrow2") go({ pic: "arrow2", n: 0, v: 680, r: 9, life: .62, pierce: 3, s: 1.25, o: { big: true, push: 130 }, trail: "#ffe890" });
   else if (s.shot === "orb" || s.shot === "orb2") {
     const big = s.shot === "orb2", pic = evo ? "soulball" : "orb", offs = evo ? [-.24, 0, .24] : [0];
@@ -402,7 +408,7 @@ function drawHero(c, h) {
   draw(c, h.id, evo + heroFrame(h), h.x, h.y, { flip: h.face < 0, s: s === 1 ? undefined : s, a, tint: h.hurtT > .13 ? "#ffffff" : undefined });
 }
 function drawTails(c, h, evo) {
-  const n = Math.min(9, G.run ? G.run.skills.length : 1), lean = clamp(-h.vx / 400, -.5, .5);
+  const n = Math.max(1, tails()), lean = clamp(-h.vx / 400, -.5, .5);
   for (let i = 0; i < n; i++) {
     const k = n === 1 ? .2 : i / (n - 1) - .5, wob = Math.sin(G.t * 3 + i * .9) * .07;
     draw(c, "fx", (evo ? "stail" : "tail") + Math.floor((G.t * 5 + i * .7) % 3), h.x - h.face * 5, h.y - 11 + (heroFrame(h).startsWith("dead") ? 6 : 0), { flip: h.face < 0, rot: (k * 1.75 - .28) * h.face + wob + lean, s: .82 });

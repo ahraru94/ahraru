@@ -7,7 +7,7 @@ const ROOMS = {}, CELLS = {};
 
 // ---- 큰 판 ---- 왼쪽 위 칸이 (WX, WY)이고, 방 칸으로 WW x WH만큼 넓다. 방이 없는 자리는 모두 돌이다
 // 게임 안의 자리(점)는 모두 이 판의 왼쪽 위에서 잰다. 방을 지을 때만 그 방의 왼쪽 위에서 잰 칸을 쓴다
-const WX = -9, WY = -9, WW = 20, WH = 15;
+const WX = -16, WY = -11, WW = 38, WH = 20;
 const WORLD = {
   w: WW * COLS, h: WH * ROWS, t: new Uint8Array(WW * COLS * WH * ROWS).fill(SOLID), cells: new Array(WW * WH).fill(null),
   at(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? SOLID : this.t[y * this.w + x]; },
@@ -86,7 +86,7 @@ class Room {
 }
 
 // 몬스터가 드나드는 사냥터인지. 쉼터, 우두머리의 방, 문이 잠기는 싸움방에는 다른 방의 몬스터가 들어오지 않는다
-const plain = (r) => !r.rest && !r.boss && !r.waves;
+const plain = (r) => !r.rest && !r.boss && !r.waves && !r.den;
 const wild = (r) => !!AREAS[r.area].foes && plain(r);
 const safe = (r) => !!r && (!!r.rest || (r.area === "hall" && !r.spawns.length)); // 쉼터
 const skyTop = (r, cy) => cy > 0 || (r.open && !r.roof); // 이 줄의 위가 트여 있는지
@@ -356,7 +356,8 @@ function paintRoom(r) {
     } else if (v === SPIKE) tilePiece(c, sheet, "spike", (x % 2) * 16, 16, X, Y + 1);
   }
   // 문이 잠기는 방의 문틀과 성문에는 올려진 쇠창살의 끝이 보인다
-  if (r.boss || r.waves) for (const d of r.doors) if (d.side === "L" || d.side === "R") r.grills.push({ x: d.side === "L" ? 1 : r.w - 2, y: d.cy * ROWS + 11, w: 1 });
+  if ((r.boss || r.waves) && !r.grilled) for (const d of r.doors) if (d.side === "L" || d.side === "R") r.grills.push({ x: d.side === "L" ? 1 : r.w - 2, y: d.cy * ROWS + 11, w: 1 });
+  r.grilled = true;
   for (const g of r.grills) for (let i = 0; i < g.w * 3; i++) { const X = g.x * 16 + 1 + i * 5 + Math.floor(i / 3), Y = g.y * 16; c.fillStyle = "#16161f"; c.fillRect(X, Y, 4, 11); c.fillRect(X + 1, Y + 11, 2, 2); c.fillStyle = "#7c849c"; c.fillRect(X + 1, Y, 2, 10); c.fillRect(X + 1, Y + 10, 1, 2); }
   return (r.pic = pic);
 }

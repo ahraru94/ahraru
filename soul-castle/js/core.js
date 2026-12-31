@@ -22,7 +22,7 @@ function el(tag, cls, html) {
 
 // ---- 그림 ----
 const pics = {}, tints = {};
-// index.html에 적힌 판 번호(?v=6). 게임을 고치면 번호를 올려서 브라우저가 예전 파일을 섞어 쓰지 않게 한다 (style.css의 icons.png 번호도 함께)
+// index.html에 적힌 판 번호(?v=7). 게임을 고치면 번호를 올려서 브라우저가 예전 파일을 섞어 쓰지 않게 한다 (style.css의 icons.png 번호도 함께)
 const VER = ((document.currentScript && document.currentScript.src.match(/\?.*$/)) || [""])[0];
 const SHEETS = Object.keys(ART).filter((k) => !k.includes("@"));
 
@@ -33,7 +33,7 @@ function picPlace() {
   if (location.protocol !== "file:") return Promise.resolve(plain);
   return new Promise((ok) => {
     const s = el("script");
-    s.onload = () => ok((k) => PICS[k] || plain(k));
+    s.onload = () => { const more = el("script"); more.onload = more.onerror = () => ok((k) => PICS[k] || plain(k)); more.src = "js/pics2.js" + VER; document.head.append(more); }; // 새 캐릭터의 그림은 pics2.js에 있다
     s.onerror = () => ok(plain);
     s.src = "js/pics.js" + VER;
     document.head.append(s);
@@ -170,12 +170,12 @@ function writeSave() {
 }
 
 // ---- 조작 ----
-const ACTS = ["left", "right", "up", "down", "jump", "attack", "dash", "s0", "s1", "s2", "act", "potion", "bag", "combos", "map", "pause"];
-const ACT_NAME = { left: "왼쪽", right: "오른쪽", up: "위", down: "아래", jump: "점프", attack: "공격", dash: "대쉬", s0: "스킬 1", s1: "스킬 2", s2: "스킬 3", act: "말 걸기·열기", potion: "물약", bag: "가방", combos: "시너지 표", map: "지도", pause: "멈춤" };
+const ACTS = ["left", "right", "up", "down", "jump", "attack", "dash", "s0", "s1", "s2", "ult", "act", "potion", "bag", "combos", "map", "pause"];
+const ACT_NAME = { left: "왼쪽", right: "오른쪽", up: "위", down: "아래", jump: "점프", attack: "공격", dash: "대쉬", s0: "스킬 1", s1: "스킬 2", s2: "스킬 3", ult: "궁극기", act: "말 걸기·열기", potion: "물약", bag: "가방", combos: "시너지 표", map: "지도", pause: "멈춤" };
 // WASD와 방향키가 언제나 함께 된다. 앞의 것이 왼손(WASD), 다음 것이 오른손(방향키)으로 움직일 때 쓰기 좋은 키
 const KEYS = {
   left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], jump: ["KeyW", "ArrowUp", "Space", "KeyX", "KeyK"],
-  attack: ["KeyJ", "KeyZ"], dash: ["ShiftLeft", "ShiftRight", "KeyL", "KeyC"], s0: ["Digit1", "KeyU", "Numpad1"], s1: ["Digit2", "KeyI", "Numpad2"], s2: ["Digit3", "KeyO", "Numpad3"],
+  attack: ["KeyJ", "KeyZ"], dash: ["ShiftLeft", "ShiftRight", "KeyL", "KeyC"], s0: ["Digit1", "KeyU", "Numpad1"], s1: ["Digit2", "KeyI", "Numpad2"], s2: ["Digit3", "KeyO", "Numpad3"], ult: ["KeyR", "Digit4", "Numpad4"],
   act: ["KeyF", "KeyE", "Enter"], potion: ["KeyQ"], bag: ["KeyB"], combos: ["Tab"], map: ["KeyM"], pause: ["Escape", "KeyP"],
 };
 const input = { device: "keys", down: new Set(), tap: {}, touch: {}, pad: {}, now: {}, was: {}, buf: {}, bot: null };
@@ -192,8 +192,8 @@ function keysFor(act) {
 }
 
 const KEY_LABEL = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "스페이스", ShiftLeft: "Shift", ShiftRight: "Shift", Escape: "Esc", Enter: "Enter", Tab: "Tab" };
-const PAD_LABEL = { left: "왼쪽 스틱", right: "왼쪽 스틱", up: "위", down: "아래", jump: "A", attack: "X", dash: "B", s0: "Y", s1: "LB", s2: "RB", act: "위", potion: "LT", bag: "스틱 누르기", combos: "보기", map: "RT", pause: "메뉴" };
-const TOUCH_LABEL = { left: "◀", right: "▶", up: "▲", down: "▼", jump: "점프 단추", attack: "공격 단추", dash: "대쉬 단추", s0: "스킬 1 단추", s1: "스킬 2 단추", s2: "스킬 3 단추", act: "손 단추", potion: "물약 단추", bag: "가방 단추", combos: "시너지 단추", map: "지도 단추", pause: "멈춤 단추" };
+const PAD_LABEL = { left: "왼쪽 스틱", right: "왼쪽 스틱", up: "위", down: "아래", jump: "A", attack: "X", dash: "B", s0: "Y", s1: "LB", s2: "RB", ult: "오른쪽 스틱 누르기", act: "위", potion: "LT", bag: "왼쪽 스틱 누르기", combos: "보기", map: "RT", pause: "메뉴" };
+const TOUCH_LABEL = { left: "◀", right: "▶", up: "▲", down: "▼", jump: "점프 단추", attack: "공격 단추", dash: "대쉬 단추", s0: "스킬 1 단추", s1: "스킬 2 단추", s2: "스킬 3 단추", ult: "궁극기 단추", act: "손 단추", potion: "물약 단추", bag: "가방 단추", combos: "시너지 단추", map: "지도 단추", pause: "멈춤 단추" };
 const codeName = (k) => KEY_LABEL[k] || k.replace(/^Key|^Digit/, "").replace("Numpad", "숫자판 ");
 function keyName(act) {
   if (input.device === "touch") return TOUCH_LABEL[act];
@@ -238,7 +238,7 @@ function readPad() {
   if (p) {
     const b = (i) => p.buttons[i] && p.buttons[i].pressed;
     const [x, y] = p.axes;
-    Object.assign(out, { left: x < -.4 || b(14), right: x > .4 || b(15), up: y < -.6 || b(12), down: y > .6 || b(13), jump: b(0), dash: b(1), attack: b(2), s0: b(3), s1: b(4), s2: b(5), potion: b(6), map: b(7), combos: b(8), pause: b(9), bag: b(10) || b(11) });
+    Object.assign(out, { left: x < -.4 || b(14), right: x > .4 || b(15), up: y < -.6 || b(12), down: y > .6 || b(13), jump: b(0), dash: b(1), attack: b(2), s0: b(3), s1: b(4), s2: b(5), potion: b(6), map: b(7), combos: b(8), pause: b(9), bag: b(10), ult: b(11) });
     out.act = out.up;
     if (Object.values(out).some(Boolean)) setDevice("pad");
   }

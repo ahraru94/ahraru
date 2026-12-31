@@ -39,6 +39,7 @@ function bagGroups() {
     { icon: c.skills[0], name: c.trait[0], own: true, tag: c.name + "의 타고난 힘", text: c.trait[1] },
     run.evo ? { icon: "evolve", name: c.evo, own: true, tag: "진화했어요!", text: c.evoInfo + (run.who === "dokkaebi" ? ` (커진 힘 +${run.grow}%)` : "") }
       : { icon: "evolve", name: c.evo + " 진화", off: true, n: got + "/3", tag: `진화 조각 ${got}/3`, text: `${e.need.map((k) => (lvOf(k) ? `<b>${SKILLS[k].name}</b>` : SKILLS[k].name)).join(", ")} 셋을 모으면 진화해요. ${c.evoInfo}` },
+    { icon: "ult", name: ULTS[run.who].name, own: ultOpen(), off: !ultOpen(), key: run.evo ? "ult" : null, n: ultOpen() ? "" : run.evo ? ultN() + "/" + ultMax(run.who) : "", tag: ultOpen() ? `궁극기 · ${ULTS[run.who].cd}초마다` : "궁극기 · 아직 잠겨 있어요", text: ULTS[run.who].info + (ultOpen() ? " 열린 뒤로 체력과 공격이 10%, 치명타가 4% 늘었어요." : ` 여는 법: 진화한 뒤 ${ULTS[run.who].need}.`) },
     ...combosFor(run.who).filter((q) => !q.evo && hasCombo(q.id)).map((q) => ({ icon: q.need[0], name: q.name, tag: "시너지 · 켜짐", text: q.info, more: q.need.map((k) => `<span class="set on">${ic(k)}${SKILLS[k].name}</span>`).join("") })),
   ];
   return [["자동 스킬", `${autos.length}/${AUTO_MAX}`, room(autos, AUTO_MAX, "자동")], ["수동 스킬", `${hands.length}/${HAND_MAX}`, room(hands, HAND_MAX, "수동")], ["물건과 열쇠", "", things], ["몸에 깃든 힘", "", powers]];

@@ -84,7 +84,7 @@ function openBody(who) {
   openWin(`<div class="body"><div class="pose"><canvas width="96" height="84"></canvas><div class="lv">다루기 <b>${{ 1: "쉬움", 2: "보통", 3: "어려움" }[c.level]}</b></div>${bar("체력", c.hp / 200)}${bar("공격", DMG_WORD(c) / 66)}${bar("빠르기", (c.spd - 60) / 100)}${bar("대쉬", far / 145)}</div>
     <div class="text"><p class="role">${c.role}</p><p class="trait"><b>${c.trait[0]}</b> ${c.trait[1]}</p>
       <div class="skills">${c.skills.map((s, i) => `<div>${ic(s, "mid")}<span><b>${SKILLS[s].name}</b> <em>${i === 0 ? "처음부터" : kindName(SKILLS[s])}</em><small>${SKILLS[s].info}</small></span></div>`).join("")}</div>
-      <p class="evoline">${ic("evolve")}<span><b>${c.evo}</b>${/[가-힣]$/.test(c.evo) ? Josa(c.evo, "으로", "로").slice(c.evo.length).replace("으로", (c.evo.charCodeAt(c.evo.length - 1) - 0xac00) % 28 === 8 ? "로" : "으로") : "로"} 진화 — ${evo.need.map((k) => SKILLS[k].name).join(" + ")}<small>${c.evoInfo}</small></span></p></div></div>
+      <p class="evoline">${ic("evolve")}<span><b>${c.evo}</b>${/[가-힣]$/.test(c.evo) ? Josa(c.evo, "으로", "로").slice(c.evo.length).replace("으로", (c.evo.charCodeAt(c.evo.length - 1) - 0xac00) % 28 === 8 ? "로" : "으로") : "로"} 진화 — ${evo.need.map((k) => SKILLS[k].name).join(" + ")}<small>${c.evoInfo}</small></span></p><div class="ultline">${ultLine(who)}</div></div></div>
     <div class="row"><div class="diff"><span>난이도</span><span class="seg">${Object.keys(DIFFS).map((d) => `<button data-diff="${d}" class="${(run ? run.diff : saved.set.diff) === d ? "on" : ""}">${DIFFS[d].name}</button>`).join("")}</span></div>${run ? `<button data-do="new">처음부터</button><button class="first main" data-do="go">이어하기 <small>${ROOMS[run.rest].name} · ${Math.floor(run.time / 60)}분</small></button>` : `<button class="first main" data-do="new">이 몸에 들어가기</button>`}</div>`, { title: run && run.evo ? `${c.evo} <small>(${c.name})</small>` : c.name, cls: "who", setup: (q) => {
     let diff = run ? run.diff : saved.set.diff;
     for (const b of $$("[data-diff]", q.box)) b.onclick = () => { diff = b.dataset.diff; saved.set.diff = diff; if (run) run.diff = diff; $$("[data-diff]", q.box).forEach((k) => k.classList.toggle("on", k === b)); sfx("click"); };
@@ -141,6 +141,7 @@ function startRun(who, fresh, diff) {
   let run = saved.runs[who];
   if (fresh || !run) run = saved.runs[who] = newRun(who, diff);
   G.run = run;
+  placeDens(run);
   G.area = null;
   G.pets = [];
   G.askedDeath = false;
@@ -252,6 +253,7 @@ function evolve() {
   };
   later(1.45, () => {
     run.evo = true;
+    run.ult = null;
     recount();
     h.hp = h.max;
     h.pose = { n: "cast1", t: 9 };
@@ -263,7 +265,7 @@ function evolve() {
     bits(h.x, h.y - 18, 70, { color: ["#ffe890", "#ffffff", `rgb(${c.light})`], v: 190, g: -30, life: 1.4, glow: true });
     bossTitle(c.evo, "진화했어요!");
   });
-  later(2.8, () => { G.dim = false; G.sceneStep = null; h.pose = null; h.inv = 1.5; toast(`<b>${c.evo}</b> ${c.evoInfo}`, "evolve", true); hitCircle(h.x, h.y - 16, 120, 4, { kind: "skill", push: 260, lift: 120, big: true }); saveRun(); hudDirty(true); });
+  later(2.8, () => { G.dim = false; G.sceneStep = null; h.pose = null; h.inv = 1.5; toast(`<b>${c.evo}</b> ${c.evoInfo}`, "evolve", true); toast(`궁극기를 열려면: ${ULTS[h.id].need}`, "ult", true); hitCircle(h.x, h.y - 16, 120, 4, { kind: "skill", push: 260, lift: 120, big: true }); saveRun(); hudDirty(true); });
 }
 
 // ---- 우두머리를 이겼을 때 ----

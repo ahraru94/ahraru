@@ -232,9 +232,15 @@ function openBook() {
   };
   openWin(`<p class="sub">스킬 셋을 모두 가지면 저절로 켜져요. 줄을 누르면 필요한 스킬을 자세히 볼 수 있어요.</p>
     <div class="mine"><h3>내 스킬 <small>자동 ${myAutos().length}/${AUTO_MAX} · 수동 ${myHands().length}/${HAND_MAX}${hitUp() > 1 ? ` · 기본 공격 +${Math.round((hitUp() - 1) * 100)}%` : ""}</small></h3><div class="icons">${run.skills.map((s) => `<span title="${SKILLS[s.id].info}" class="${SKILLS[s.id].kind}">${ic(s.id, "mid")}<small>${SKILLS[s.id].name}<b> Lv${s.lv}</b></small></span>`).join("")}</div></div>
-    <div class="combos">${own.map(row).join("")}</div>`, { title: "시너지 표", cls: "book", toggle: "combos", book: true, setup: (q) => {
+    <div class="ultline">${ultLine(run.who)}</div><div class="combos">${own.map(row).join("")}</div>`, { title: "시너지 표", cls: "book", toggle: "combos", book: true, setup: (q) => {
     for (const b of $$(".combo", q.box)) b.onclick = () => { const c = comboOf(b.dataset.c); openWin(`<p class="sub">${c.info}</p><div class="list">${c.need.map((k) => `<div class="${lvOf(k) ? "got" : ""}">${ic(k, "mid")}<span><b>${SKILLS[k].name}</b> <em>${kindName(SKILLS[k])}${lvOf(k) ? " · 있어요" : " · 상자에서 나와요"}</em><small>${SKILLS[k].info}</small></span></div>`).join("")}</div><div class="row"><button class="first" data-do="ok">알겠어요</button></div>`, { title: c.name, setup: (w) => wire(w, { ok: () => closeWin(w) }) }); };
   } });
+}
+
+// 궁극기 설명 한 줄. 시너지 표와 몸 고르는 창에 쓴다
+function ultLine(who) {
+  const U = ULTS[who], mine = G.run && G.run.who === who && G.run.evo;
+  return `${ic("ult", "mid")}<span><b>“${U.name}”</b> <em>${mine ? (ultOpen() ? "열렸어요 · " + keyName("ult") : `${U.unit} ${ultN()}/${ultMax(who)}`) : "궁극기"}</em><small>${U.info}</small><small class="cond">여는 법: 진화한 뒤 ${U.need}</small></span>`;
 }
 
 // ---- 상인 ----
@@ -285,15 +291,15 @@ function openRest(t) {
 
 // ---- 지도 ----
 function openMap(fly) {
-  const run = G.run, q = openWin(`<div class="mapbox"><canvas></canvas><div class="pins"></div></div><p class="legend"><span class="k me"></span>나 <span class="k rest"></span>휴식 방 <span class="k chest"></span>안 연 상자 <span class="k fight"></span>싸움방 <span class="k boss"></span>우두머리 <span class="k shop"></span>상인 <span class="found"></span></p>${fly ? '<p class="sub">옮겨 갈 휴식 방을 골라요.</p>' : `<div class="guide"><p class="sub">방을 누르면 그곳까지 화살표로 알려 줘요. 길잡이를 켜면 안 가 본 방을 차례로 알려 줘요.</p><button data-do="guide" class="${run.guide ? "on" : ""}">길잡이 ${run.guide ? "켜짐" : "꺼짐"}</button></div>`}`, { title: fly ? "어디로 갈까요?" : "지도", cls: "map", toggle: "map" });
-  const list = Object.values(ROOMS).filter((r) => MAP_COL[r.area]), x0 = Math.min(...list.map((r) => r.cx)), x1 = Math.max(...list.map((r) => r.cx + r.cw)), y0 = Math.min(...list.map((r) => r.cy)) - .6, y1 = Math.max(...list.map((r) => r.cy + r.ch)) + .6; // 위아래로 이름 적을 자리
+  const run = G.run, q = openWin(`<div class="mapbox"><canvas></canvas><div class="pins"></div></div><p class="legend"><span class="k me"></span>나 <span class="k rest"></span>휴식 방 <span class="k chest"></span>안 연 상자 <span class="k fight"></span>싸움방 <span class="k boss"></span>우두머리 <span class="k boss maybe"></span>있을지도 <span class="k shop"></span>상인 ${run.ores && !ultOpen() ? `<span class="k ore"></span>철덩어리 ` : ""}<span class="found"></span></p>${fly ? '<p class="sub">옮겨 갈 휴식 방을 골라요.</p>' : `<div class="guide"><p class="sub">방을 누르면 그곳까지 화살표로 알려 줘요. 길잡이를 켜면 안 가 본 방을 차례로 알려 줘요.</p><button data-do="guide" class="${run.guide ? "on" : ""}">길잡이 ${run.guide ? "켜짐" : "꺼짐"}</button></div>`}`, { title: fly ? "어디로 갈까요?" : "지도", cls: "map", toggle: "map" });
+  const known = knownRooms(run), list = Object.values(ROOMS).filter((r) => known.has(r.id)), wide = (a, b, n) => { const m = Math.max(0, n - (b - a)) / 2; return [a - m, b + m]; }; // 성이 아주 커서, 알고 있는 만큼만 크게 보여 준다
+  const [x0, x1] = wide(  Math.min(...list.map((r) => r.cx)), Math.max(...list.map((r) => r.cx + r.cw)), 12), [y0, y1] = wide(Math.min(...list.map((r) => r.cy)) - .6, Math.max(...list.map((r) => r.cy + r.ch)) + .6, 7); // 위아래로 이름 적을 자리
   const CW = 40, CH = 26, cv = $("canvas", q.box), c = cv.getContext("2d"), dpr = 2;
   cv.width = (x1 - x0) * CW * dpr;
   cv.height = (y1 - y0) * CH * dpr;
   $(".mapbox", q.box).style.maxWidth = `calc((100dvh - 11.5em) * ${(cv.width / cv.height).toFixed(3)})`; // 낮은 화면에서도 아래 단추까지 한눈에 들어오게
   c.scale(dpr, dpr);
   c.translate(-x0 * CW, -y0 * CH);
-  const known = knownRooms(run);
   for (const r of list) {
     if (!known.has(r.id)) continue;
     const seen = run.seen[r.id], here = r === G.room, X = r.cx * CW, Y = r.cy * CH, W = r.cw * CW, HH = r.ch * CH;
@@ -354,7 +360,9 @@ function openMap(fly) {
     }
     if (seen && r.waves && run.clear[r.id] && !run.open[r.id + ":arena"]) pins.append(pin("chest", ...tileAt(r, r.w / 2, 12), r.name + ": 안 연 상자"));
     if (seen && r.waves && !run.clear[r.id]) pins.append(pin("fight", ...tileAt(r, r.w / 2, 10), r.name + ": 싸움방"));
-    if (r.boss) pins.append(pin(run.beat[r.boss] ? (r.id === G.room.id || run.lit && run.lit[r.id] ? "rest" : "won") : "boss", ...tileAt(r, r.w / 2, 10), run.beat[r.boss] ? r.name : "우두머리의 방", r.id));
+    if (run.ores && !ultOpen()) for (const o of run.ores) if (o.room === r.id) pins.append(pin("ore", ...tileAt(r, o.x + .5, o.y - 2), "철덩어리"));
+    if (r.den && !seen && !run.beat[r.den]) pins.append(pin("boss maybe", ...tileAt(r, r.w / 2, 10), "우두머리가 있을지도 모르는 방"));
+    else if (r.boss) pins.append(pin(run.beat[r.boss] ? (r.id === G.room.id || run.lit && run.lit[r.id] ? "rest" : "won") : "boss", ...tileAt(r, r.w / 2, 10), run.beat[r.boss] ? r.name : "우두머리의 방", r.id));
   }
   pins.append(pin("me", ...mapSpot(G.hero), "지금 있는 곳"));
   function pin(kind, x, y, title, id) {
@@ -393,9 +401,9 @@ function togglePause() {
 
 function openHelp() {
   const k = (...a) => a.map((x) => kbd(x)).join(" ");
-  const rows = input.device === "touch" ? [["왼쪽 동그라미를 밀기", "움직이기 (아래로 밀고 점프하면 발판 아래로)"], ["오른쪽 단추들", "공격, 점프, 대쉬, 스킬 셋, 물약"], ["손 단추", "상자 열기, 쉬기, 말 걸기"], ["위쪽 가방 단추", "가진 것 모두 보기"]] : [[moveKeys(), "움직이기 (둘 다 언제나 돼요)"], [orKeys("jump"), "점프 (공중에서 한 번 더)"], [orKeys("down"), "발판 아래로 내려가기"], [k("dash"), "대쉬 — 하는 동안은 맞지 않아요"], [orKeys("attack"), "공격 (누르고 있으면 이어서)"], [k("s0", "s1", "s2"), "수동 스킬 셋"], [k("act"), "상자 열기, 쉬기, 말 걸기"], [k("potion"), "물약 마시기"], [k("bag"), "가방 — 가진 것 모두 보기"], [k("combos"), "시너지 표"], [k("map"), "지도"]];
+  const rows = input.device === "touch" ? [["왼쪽 동그라미를 밀기", "움직이기 (아래로 밀고 점프하면 발판 아래로)"], ["오른쪽 단추들", "공격, 점프, 대쉬, 스킬 셋, 물약"], ["별 단추", "궁극기 (진화하고 조건을 채우면 열려요)"], ["손 단추", "상자 열기, 쉬기, 말 걸기"], ["위쪽 가방 단추", "가진 것 모두 보기"]] : [[moveKeys(), "움직이기 (둘 다 언제나 돼요)"], [orKeys("jump"), "점프 (공중에서 한 번 더)"], [orKeys("down"), "발판 아래로 내려가기"], [k("dash"), "대쉬 — 하는 동안은 맞지 않아요"], [orKeys("attack"), "공격 (누르고 있으면 이어서)"], [k("s0", "s1", "s2"), "수동 스킬 셋"], [k("act"), "상자 열기, 쉬기, 말 걸기"], [k("potion"), "물약 마시기"], [k("bag"), "가방 — 가진 것 모두 보기"], [k("combos"), "시너지 표"], [k("map"), "지도"]];
   openWin(`<table class="keys">${rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>${input.device === "keys" ? `<p class="sub">마우스 왼쪽 단추로 공격, 오른쪽 단추로 대쉬할 수도 있어요. 스킬은 <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd>, 대쉬는 <kbd>L</kbd>이나 <kbd>C</kbd>로도 돼요.</p>` : ""}
-    <ul class="tips">${G.run && G.run.who === "chain" ? `<li>사슬지기는 ${input.device === "touch" ? "화면의 빈 곳을 누르면 그쪽으로 사슬을 던져요. 쇠고리와 기둥에는 날아가고, 발판에는 올라서요" : "마우스로 누른 쪽으로 공격해요. 갈고리 스킬도 커서 쪽으로 나가고, 멀리 있는 적이나 상자, 그리고 기둥, 쇠고리, 발판을 누르면 바로 갈고리를 던져요"}.</li>` : ""}<li>적 머리 위에 <b class="red">!</b>가 뜨면 곧 공격해요. 대쉬로 지나가면 맞지 않아요.</li><li>자동 스킬은 저절로, 수동 스킬은 눌러야 나가요. 정해진 셋을 모으면 시너지가 켜져요.</li><li>자기만의 스킬 셋을 모으면 진화해요. 한 번 진화하면 스킬을 바꿔도 그대로예요.</li><li>금이 간 벽은 때리면 부서져요. 뒤에 큰 상자가 있어요.</li><li>성은 하나로 이어져 있어요. 감옥, 정원, 도서관은 어디부터 가도 돼요. 우두머리 셋의 열쇠를 모으면 큰 홀 천장의 문이 열려요.</li></ul><div class="row">${G.run ? "" : '<button data-do="tuto">튜토리얼 다시 보기</button>'}<button class="first" data-do="ok">알겠어요</button></div>`, { title: "조작법과 도움말", setup: (q) => wire(q, { ok: () => closeWin(q), tuto: () => { saved.tuto = false; writeSave(); closeWin(q); toast("다음에 새로 시작하면 튜토리얼부터 나와요", "hand", true); } }) });
+    <ul class="tips"><li>진화한 다음 캐릭터마다 다른 조건을 채우면 <b>궁극기</b>가 열려요${input.device === "touch" ? "" : ` (${kbd("ult")})`}. 여는 법은 시너지 표에 있어요.</li>${G.run && G.run.who === "chain" ? `<li>사슬지기는 ${input.device === "touch" ? "화면의 빈 곳을 누르면 그쪽으로 사슬을 던져요. 쇠고리와 기둥에는 날아가고, 발판에는 올라서요" : "마우스로 누른 쪽으로 공격해요. 갈고리 스킬도 커서 쪽으로 나가고, 멀리 있는 적이나 상자, 그리고 기둥, 쇠고리, 발판을 누르면 바로 갈고리를 던져요"}.</li>` : ""}<li>적 머리 위에 <b class="red">!</b>가 뜨면 곧 공격해요. 대쉬로 지나가면 맞지 않아요.</li><li>자동 스킬은 저절로, 수동 스킬은 눌러야 나가요. 정해진 셋을 모으면 시너지가 켜져요.</li><li>자기만의 스킬 셋을 모으면 진화해요. 한 번 진화하면 스킬을 바꿔도 그대로예요.</li><li>금이 간 벽은 때리면 부서져요. 뒤에 큰 상자가 있어요.</li><li>성은 하나로 이어져 있어요. 감옥, 정원, 도서관은 어디부터 가도 돼요. 우두머리 셋의 열쇠를 모으면 큰 홀 천장의 문이 열려요.</li></ul><div class="row">${G.run ? "" : '<button data-do="tuto">튜토리얼 다시 보기</button>'}<button class="first" data-do="ok">알겠어요</button></div>`, { title: "조작법과 도움말", setup: (q) => wire(q, { ok: () => closeWin(q), tuto: () => { saved.tuto = false; writeSave(); closeWin(q); toast("다음에 새로 시작하면 튜토리얼부터 나와요", "hand", true); } }) });
 }
 
 function openSettings() {

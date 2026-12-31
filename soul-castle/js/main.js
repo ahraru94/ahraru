@@ -85,7 +85,7 @@ function buildTouch() {
   const t = $("#touch");
   t.innerHTML = `<div class="stick"><i></i></div><div class="keys">
     <button data-act="attack" class="big">${ic("attack")}</button><button data-act="jump">${ic("jump")}</button><button data-act="dash">${ic("dash")}</button>
-    <button data-act="s0" class="sk"></button><button data-act="s1" class="sk"></button><button data-act="s2" class="sk"></button><button data-act="act" class="act">${ic("hand")}</button></div>`;
+    <button data-act="s0" class="sk"></button><button data-act="s1" class="sk"></button><button data-act="s2" class="sk"></button><button data-act="ult" class="ult" hidden>${ic("ult")}<em></em></button><button data-act="act" class="act">${ic("hand")}</button></div>`;
   const stick = $(".stick", t), knob = $("i", stick);
   let id = null, ox = 0, oy = 0, half = 1;
   const clear = () => { for (const a of ["left", "right", "up", "down"]) input.touch[a] = false; };
@@ -110,6 +110,7 @@ function fillTouch() {
   if (!G.run) return;
   const hands = myHands();
   $$("#touch .sk").forEach((b, i) => { const s = hands[i]; b.innerHTML = s ? ic(s.id) + "<em></em>" : ""; b.classList.toggle("empty", !s); });
+  $("#touch .ult").hidden = !G.run.evo;
 }
 function tickTouch() {
   if (input.device !== "touch" || !G.run) return;

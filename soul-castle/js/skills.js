@@ -20,6 +20,7 @@ function chainZap(x, y, first, dmg, jumps, kind) {
   for (let i = 0; f && i <= jumps; i++) {
     zapLine(px, py, f.x, midY(f));
     done.add(f);
+    if (G.hero.id === "franken") ultGain(1);
     px = f.x; py = midY(f);
     hurtFoe(f, dmg * .85 ** i, { kind: kind || "skill", quiet: i > 0 });
     f = nearFoe(px, py, 110, (q) => !done.has(q));
@@ -471,7 +472,7 @@ function beamFrom(from, face, dmg, life, cols, rgb, len = 300) {
 // ---- 곁에서 싸우는 것들 ----
 function addPet(kind, o) {
   const h = G.hero, p = { kind, x: h.x, y: h.y, vx: 0, vy: 0, hw: 5, h: 22, face: h.face, t: 0, atkT: rnd(0, .4), ...o };
-  if (kind === "zombie" || kind === "soldier") { if (wallAt(p.x, h.y - 8)) p.x = h.x; p.y = floorY(p.x, h.y - 20); bits(p.x, p.y, 12, { color: kind === "zombie" ? ["#5f4340", "#3a272b"] : ["#e6c488", "#c4965a"], v: 80, vy: -70 }); }
+  if (kind === "zombie" || kind === "soldier" || kind === "bones") { if (wallAt(p.x, h.y - 8)) p.x = h.x; p.y = floorY(p.x, h.y - 20); bits(p.x, p.y, 12, { color: kind === "bones" ? ["#e8e0cc", "#80f0b0"] : kind === "zombie" ? ["#5f4340", "#3a272b"] : ["#e6c488", "#c4965a"], v: 80, vy: -70 }); }
   G.pets.push(p);
   return p;
 }
@@ -506,6 +507,7 @@ function updatePets(dt) {
 function drawPet(c, p) {
   const fade = p.life && p.life - p.t < .6 ? .4 + .6 * (Math.floor(p.t * 14) % 2) : undefined;
   if (p.kind === "soldier") draw(c, "fx", "soldier" + (p.hitT > .12 ? 1 : p.hitT > 0 ? 2 : 0), p.x, p.y - (p.vx && p.ground ? Math.floor(G.t * 9) % 2 : 0), { flip: p.face < 0, a: fade });
+  else if (p.kind === "bones") { draw(c, "foes0", "skeleton." + (p.hitT > 0 ? (p.hitT > .16 ? "k0" : "k1") : p.vx ? "m" + (Math.floor(G.t * 8 + p.x) % 4) : "i" + (Math.floor(G.t * 3) % 2)), p.x, p.y, { flip: p.face < 0, s: .9, a: fade }); glow(c, p.x, p.y - 30, 14, "120,240,170", .45); }
   else if (p.kind === "zombie") draw(c, "zombie", p.hitT > 0 ? (p.hitT > .16 ? "a1" : "a2") : !p.ground ? "fall" : p.vx ? "run" + (Math.floor(G.t * 9 + p.x) % 8) : "idle" + (Math.floor(G.t * 5) % 4), p.x, p.y, { flip: p.face < 0, s: .82, a: fade });
   else if (p.kind === "book") { draw(c, "foes2", "book.m" + (Math.floor(G.t * 9) % 4), p.x, p.y + 10, { flip: p.x > (nearFoe(p.x, p.y, 240) || { x: p.x + 1 }).x, a: fade }); glow(c, p.x, p.y, 18, "170,240,110", .4); }
 }
@@ -526,6 +528,7 @@ function useHand(i) {
   if (h.id === "assassin" && !k.who && s.id !== "charge") { h.inv = Math.max(h.inv, .25); for (let q = 0; q < 12; q++) { const x = h.x + h.face * 5; if (wallAt(x + h.face * 6, h.y - 6) || wallAt(x + h.face * 6, h.y - 24)) break; h.x = x; if (q % 3 === 0) addGhost(h, "150,110,230"); } }
   const r = HAND[s.id](skillPower(s.lv), skillCount(k, s.lv), s.lv);
   h.cds[s.id] = typeof r === "number" ? r : cdOf(s);
+  if (typeof r !== "number") { if (h.id === "mage") ultGain(1); if (inTent()) perform(true); }
   h.cdMax = h.cdMax || {};
   h.cdMax[s.id] = h.cds[s.id];
   if (h.id === "mage" && evo() && typeof r !== "number") { h.shield = Math.max(h.shield, h.max * .13); h.shieldT = Math.max(h.shieldT || 0, 5); fx("ring-soul", h.x, h.y - 2, { n: 0, dur: .3 }); }
@@ -563,6 +566,7 @@ const flailR = () => (hasCombo("flailstorm") ? 92 : 62);
 function tickBody(h, dt) {
   const mid = h.y - 18, run = G.run, on = evo();
   if (!run) return;
+  tickNew(h, dt);
   const touchRing = (n, r, sp, rad, dmg, key, gap, push) => { for (let i = 0; i < n; i++) { const a = G.t * sp + i / n * TAU, x = h.x + Math.cos(a) * r, y = mid + Math.sin(a) * r * .72; for (const f of G.foes) if (hittable(f) && !(f[key] > G.t) && touch(f, x, y, rad)) { f[key] = G.t + gap; hurtFoe(f, dmg, { kind: "skill", push, dir: Math.sign(f.x - h.x) || 1, quiet: true }); } } };
   if (orbits()) touchRing(orbits(), 34, 4, 9, SKILLS.orbitknife.d * skillPower(lvOf("orbitknife")), "orbT", .38, 16);
   if (flails()) touchRing(flails(), flailR(), 3.4, 13, SKILLS.cflail.d * skillPower(lvOf("cflail")), "flT", .6, 130);
@@ -570,12 +574,13 @@ function tickBody(h, dt) {
   if (lvOf("fstitch") && h.calm > 5 && h.hp < h.max) { h.hp = Math.min(h.max, h.hp + h.max * .02 * dt); hudDirty(); }
   if (h.id === "zombie" && on) { if (h.revived && (h.reviveT -= dt) <= 0) { h.revived = false; toast("다시 일어날 힘이 찼어요", "zraise"); } if (!(h.auraT > G.t)) { h.auraT = G.t + .5; for (const f of foesNear(h.x, mid, 62)) { dot(f, "plague", .3, 3); } bits(h.x, h.y - 6, 3, { rx: 40, ry: 12, color: ["#c0f078", "#58b848"], v: 8, vy: -26, g: 0, life: .8, glow: true }); } }
   if (h.id === "sandman" && on) { const have = G.pets.filter((p) => p.stay).length; if (have < 3) addPet("soldier", { stay: true, dmg: 1 }); }
-  if (h.id === "gumiho" && on && !(h.cds.tails > 0)) { const n = Math.min(9, run.skills.length), t = targets(n, 260); if (t.length) { h.cds.tails = 1.5; t.forEach((f, i) => later(i * .06, () => { const a = -Math.PI / 2 - h.face * .5 + (i - n / 2) * .22; shoot({ x: h.x - h.face * 10, y: h.y - 26, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, pic: "ffire", n: 2, r: 8, dmg: .34, life: 2, home: 9, homeAfter: .15, wall: false, noTurn: true, push: 8, quiet: true, trail: "#b0ecff" }); })); } }
-  if (h.id === "dokkaebi" && on) { h.s = 1 + run.grow * .007; for (const f of foesNear(h.x, mid, 92)) slowFoe(f, .2, .65); if (Math.random() < dt * 16) bits(h.x, h.y - 10, 1, { rx: 60, ry: 30, color: ["#3a2470", "#8060d0", "#0c0818"], v: 10, g: -20, life: .9 }); } else h.s = 1;
+  if (h.id === "gumiho" && on && !(h.cds.tails > 0)) { const n = Math.max(3, tails()), t = targets(n, 260); if (t.length) { h.cds.tails = 1.5; t.forEach((f, i) => later(i * .06, () => { const a = -Math.PI / 2 - h.face * .5 + (i - n / 2) * .22; shoot({ x: h.x - h.face * 10, y: h.y - 26, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, pic: "ffire", n: 2, r: 8, dmg: .34, life: 2, home: 9, homeAfter: .15, wall: false, noTurn: true, push: 8, quiet: true, trail: "#b0ecff" }); })); } }
+  if (h.id === "dokkaebi" && on) { h.s = (1 + run.grow * .007) * (h.buff.giant > 0 ? 1.9 : 1); for (const f of foesNear(h.x, mid, 92)) slowFoe(f, .2, .65); if (Math.random() < dt * 16) bits(h.x, h.y - 10, 1, { rx: 60, ry: 30, color: ["#3a2470", "#8060d0", "#0c0818"], v: 10, g: -20, life: .9 }); } else h.s = 1;
   if (h.id === "archer" && h.dashShot > 0 && Math.random() < dt * 30) bits(h.x, mid, 1, { rx: 8, ry: 12, color: "#ffe890", v: 10, g: -20, life: .4, glow: true });
 }
 function drawSkillsOver(c, h, mid) {
   drawChainMark(c, h);
+  drawNew(c, h, mid);
   const no = orbits(), nf = flails();
   for (let i = 0; i < no; i++) { const a = G.t * 4 + i / no * TAU; draw(c, "fx", "knife", h.x + Math.cos(a) * 34, mid + Math.sin(a) * 34 * .72, { rot: a + Math.PI / 2 }); }
   for (let i = 0; i < nf; i++) { const a = G.t * 3.4 + i / nf * TAU, x = h.x + Math.cos(a) * flailR(), y = mid + Math.sin(a) * flailR() * .72; chainLine(c, h.x, mid, x, y); draw(c, "fx", "iron", x, y, { rot: a * 2 }); }
@@ -599,6 +604,9 @@ function attackExtra(h, a, col) {
 function onHeroHit(f, v, o) {
   const h = G.hero, on = evo();
   if (f.kind === "dummy" && G.onDummy) G.onDummy();
+  if (h.id === "exor") stick(f);
+  if (h.id === "echo" && Math.random() < .12) lure(f, .9);
+  if (h.buff.moon > 0) leech(v, .1);
   if (h.id === "vampire") leech(v / Math.sqrt(hitUp()), on ? .12 : .06);
   if (h.id === "chain" && on && h.atkS && h.atkS.i === 2 && f.kind !== "dummy" && !(h.cds.reap > 0)) { h.cds.reap = .7; reap(f, 1); }
   const ven = lvOf("svenom"), bl = lvOf("wbleed"), pl = lvOf("zplague");
@@ -618,12 +626,15 @@ function jackpot(f) {
 function reap(f, n) {
   const h = G.hero;
   healHero(h.max * (f.boss ? .022 : .014), true);
+  if (h.id === "chain") ultGain(n);
   for (let i = 0; i < n; i++) shoot({ x: f.x, y: midY(f), vx: rnd(-120, 120), vy: -160, pic: "soulball", n: 2, r: 10, dmg: 1.1, life: 2.2, home: 8, homeAfter: .3, wall: false, trail: "#90f4e8", light: ["120,240,230", 36] });
 }
 function onHeroKill(f) {
   const h = G.hero, on = evo();
   if (h.id === "werewolf") { h.frenzy = Math.min(5, h.frenzyT > 0 ? h.frenzy + 1 : 1); h.frenzyT = 6; }
   if (h.id === "dokkaebi" && on) G.run.grow = Math.min(40, G.run.grow + 1);
+  onKillNew(f);
+  ultKill(f);
   if (h.id === "chain" && on) reap(f, 2);
   if (hasCombo("bloodhunt") && f.dots.bleed) healHero(h.max * .06);
   if (hasCombo("chainblast")) { const x = f.x, y = midY(f); later(.1, () => explode(x, y, 48, 1.9)); }

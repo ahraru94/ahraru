@@ -77,10 +77,40 @@ const CHARS = {
     steps: [hitStep("a0 .08 a1 .07 a2 .07 a3 .11", [-12, -52, 52, 4], 1, { step: 50, fx: "s0", s: 1.1, snd: "swing2", push: 130 }), hitStep("b0 .08 b1 .07 b2 .07 b3 .11", [-12, -54, 52, 4], 1.05, { step: 50, fx: "s1", s: 1.1, snd: "swing2", push: 130 }), hitStep("c0 .12 c1 .06 c2 .09 c3 .12 c4 .1", [-16, -60, 60, 6], 2, { step: 60, fx: "s0", s: 1.35, snd: "slam", push: 240, big: true, quake: .7 })],
   },
   gumiho: {
-    name: "구미호", evo: "천호", role: "여우불을 날려요. 스킬을 얻을 때마다 꼬리가 늘어요", level: 2, hp: 88, atk: 10.5, spd: 148, dash: { v: 400, t: .2, cd: .6, n: 1 }, col: "pink", evoCol: "ice", light: "190,215,255", ranged: true,
-    trait: ["아홉 꼬리", "가진 스킬 하나마다 꼬리가 하나 생기고, 피해가 3%씩 늘어요."], skills: ["xcharm", "xrain", "xfire", "xpearl"],
-    evoInfo: "꼬리 하나하나가 1.5초마다 여우불을 쏴요.",
+    name: "구미호", evo: "천호", role: "여우불을 날려요. 진화한 뒤 적을 쓰러뜨리면 꼬리가 늘어요", level: 2, hp: 88, atk: 10.5, spd: 148, dash: { v: 400, t: .2, cd: .6, n: 1 }, col: "pink", evoCol: "ice", light: "190,215,255", ranged: true,
+    trait: ["여우 기운", "가진 스킬 하나마다 피해가 3%씩 늘어요 (27%까지)."], skills: ["xcharm", "xrain", "xfire", "xpearl"],
+    evoInfo: "꼬리들이 1.5초마다 여우불을 쏴요. 적을 네 마리 쓰러뜨릴 때마다 꼬리가 하나씩 늘고, 그때마다 체력과 공격이 2%씩 세져요.",
     steps: [hitStep("a0 .05 a1 .07 a2 .07 a3 .08", null, .95, { shot: "ffire", snd: "fire" }), hitStep("b0 .05 b1 .07 b2 .07 b3 .08", null, .95, { shot: "ffire", snd: "fire" }), hitStep("c0 .07 c1 .09 c2 .07 c3 .09 c4 .08", null, .8, { hit: .16, shot: "ffire3", snd: "fire", big: true })],
+  },
+  necro: {
+    name: "네크로맨서", evo: "하데스", role: "뼈와 영혼을 다뤄요. 해골 병사들이 대신 싸워 줘요", level: 2, hp: 88, atk: 10.4, spd: 128, dash: DASH, col: "soul", evoCol: "soul", light: "150,255,200", ranged: true,
+    trait: ["죽음의 부름", "쓰러진 적이 25% 확률로 해골 병사가 되어 함께 싸워요."], skills: ["nraise", "nbone", "nsoul", "ncurse"],
+    evoInfo: "해골 병사 둘이 늘 곁을 지키고, 쓰러진 적의 절반이 해골 병사로 일어나요.",
+    steps: [hitStep("a0 .07 a1 .07 a2 .08 a3 .09", null, 1.05, { shot: "soul", snd: "magic" }), hitStep("b0 .07 b1 .07 b2 .08 b3 .09", null, 1.05, { shot: "soul", snd: "magic" }), hitStep("c0 .08 c1 .1 c2 .08 c3 .1 c4 .08", null, 1.7, { hit: .18, shot: "soul", snd: "soul", big: true })],
+  },
+  iron: {
+    name: "쇠먹보", evo: "불가사리", role: "쇠를 먹고 자라는 짐승. 긴 코로 세게 휘둘러요", level: 1, hp: 165, atk: 14.5, spd: 112, dash: { v: 340, t: .22, cd: .72, n: 1 }, col: "steel", evoCol: "steel", light: "210,225,255",
+    trait: ["쇠 먹기", "적을 쓰러뜨리거나 항아리, 나무 상자를 부수면 쇳조각을 먹고 체력이 조금 차요."], skills: ["itusk", "ispike", "iskin", "imagnet"],
+    evoInfo: "성 곳곳에 철덩어리가 나타나요! 하나 먹을 때마다 받는 피해가 2.5%씩 줄고, 열 개를 먹으면 궁극기가 열려요. 지도에 자리가 보여요.",
+    steps: [hitStep("a0 .08 a1 .07 a2 .08 a3 .11", [-10, -46, 54, 4], 1, { step: 50, fx: "s0", s: 1.05, snd: "swing2", push: 130 }), hitStep("b0 .08 b1 .07 b2 .08 b3 .11", [-10, -54, 52, 4], 1.05, { step: 50, fx: "s1", s: 1.05, snd: "swing2", push: 130 }), hitStep("c0 .12 c1 .06 c2 .09 c3 .12 c4 .1", [-18, -56, 60, 6], 2, { step: 60, snd: "slam", push: 240, big: true, quake: 1 })],
+  },
+  echo: {
+    name: "메아리", evo: "장산범", role: "남의 목소리를 흉내 내 홀리고, 발톱으로 할퀴어요", level: 3, hp: 98, atk: 10.4, spd: 156, dash: { v: 410, t: .2, cd: .58, n: 1 }, col: "ice", evoCol: "ice", light: "215,228,255",
+    trait: ["목소리 흉내", "때린 적이 12% 확률로 홀려 잠깐 멍해져요. 홀린 적은 더 아파해요."], skills: ["elure", "epounce", "efog", "eecho"],
+    evoInfo: "세 번째 공격마다 울음소리가 퍼져 적을 홀리고, 홀린 적은 40% 더 아파해요.",
+    steps: [hitStep("a0 .04 a1 .05 a2 .05 a3 .07", [-6, -44, 42, 3], .95, { step: 90, fx: "cl", snd: "swing" }), hitStep("b0 .04 b1 .05 b2 .05 b3 .07", [-6, -44, 42, 3], .95, { step: 90, fx: "cl", up: true, snd: "swing" }), hitStep("c0 .07 c1 .04 c2 .07 c3 .09 c4 .06", [-10, -48, 50, 3], 1.7, { step: 120, fx: "cl", s: 1.25, snd: "swing2", push: 150, big: true })],
+  },
+  exor: {
+    name: "퇴마사", evo: "전우치", role: "부적을 던져 붙이고, 세 장이 모이면 터뜨려요", level: 2, hp: 92, atk: 10.6, spd: 136, dash: DASH, col: "gold", evoCol: "gold", light: "255,235,170", ranged: true,
+    trait: ["부적 붙이기", "공격이 맞으면 부적이 붙고, 세 장이 모이면 크게 터져요."], skills: ["tseal", "tward", "tfly", "tburn"],
+    evoInfo: "부적이 터질 때 벼락이 떨어지고, 둘레의 적에게도 부적이 옮겨붙어요.",
+    steps: [hitStep("a0 .05 a1 .06 a2 .07 a3 .09", null, 1, { shot: "paper", snd: "swing" }), hitStep("b0 .05 b1 .06 b2 .07 b3 .09", null, 1, { shot: "paper", snd: "swing" }), hitStep("c0 .07 c1 .08 c2 .07 c3 .1 c4 .08", null, 1.8, { hit: .15, shot: "paper", snd: "swing2", big: true })],
+  },
+  clown: {
+    name: "광대", evo: "서커스 단장", role: "무엇이 나올지 모르는 상자를 던지고, 상자로 뿅 옮겨 다녀요", level: 3, hp: 100, atk: 11, spd: 142, dash: { v: 380, t: .2, cd: .6, n: 1 }, col: "violet", evoCol: "red", light: "255,200,225", ranged: true,
+    trait: ["랜덤 상자", "던진 상자에서 불, 얼음, 독, 번개, 별, 금화 가운데 무엇이든 나와요. 가끔 '꽝!' 하고 크게 터져요."], skills: ["bwarp", "brocket", "bballoon", "bjuggle"],
+    evoInfo: "상자를 하나씩 더 던져요.",
+    steps: [hitStep("a0 .06 a1 .06 a2 .08 a3 .1", null, 1.1, { shot: "gift", snd: "swing" }), hitStep("b0 .06 b1 .06 b2 .08 b3 .1", null, 1.1, { shot: "gift", snd: "swing" }), hitStep("c0 .08 c1 .08 c2 .08 c3 .1 c4 .08", null, 1.9, { hit: .16, shot: "gift", snd: "swing2", big: true })],
   },
 };
 const CHAR_IDS = Object.keys(CHARS);
@@ -172,6 +202,31 @@ const SKILLS = {
   xrain: { name: "여우비", kind: "hand", who: "gumiho", cd: 8, d: 0.38, n: 12, info: "맑은 하늘에서 비가 내려 적을 적시고, 젖은 적은 20% 더 아파해요." },
   xfire: { name: "여우불", kind: "auto", who: "gumiho", cd: 3, d: .75, n: 2, info: "푸른 불이 몸 둘레를 돌다가 적에게 날아가요." },
   xpearl: { name: "여우 구슬", kind: "auto", who: "gumiho", cd: 6, d: 1, n: 1, info: "구슬이 날아갔다 돌아오며 적을 치고 체력을 조금 가져와요." },
+  // 네크로맨서
+  nraise: { name: "해골 병사", kind: "hand", who: "necro", cd: 10, d: .75, n: 3, info: "땅에서 해골 병사들을 일으켜 9초 동안 함께 싸워요." },
+  nbone: { name: "뼈 창", kind: "hand", who: "necro", cd: 5, d: 4.6, info: "모든 적을 꿰뚫는 뼈 창 세 자루를 던져요." },
+  nsoul: { name: "영혼 수확", kind: "auto", who: "necro", cd: 0, d: 1, n: 1, info: "쓰러진 적의 영혼이 다른 적을 덮치고, 체력도 조금 가져와요.", always: true },
+  ncurse: { name: "저주의 낙인", kind: "auto", who: "necro", cd: 5.5, d: .3, n: 2, info: "적에게 해골 낙인을 찍어 5초 동안 다치게 하고, 20% 더 아파하게 해요." },
+  // 쇠먹보
+  itusk: { name: "엄니 돌진", kind: "hand", who: "iron", cd: 6, d: 5, info: "엄니를 앞세워 돌진해 적을 들이받아 띄워요. 벽에 부딪히면 땅이 울려요." },
+  ispike: { name: "쇠못 폭발", kind: "hand", who: "iron", cd: 8, d: 1.4, n: 8, info: "땅을 쿵 찍어 몸속의 쇠못을 사방으로 뿜어요." },
+  iskin: { name: "무쇠 가죽", kind: "auto", who: "iron", cd: 0, d: 0, info: "받는 피해가 8%(레벨마다 +3%) 줄고, 잠시 안 맞으면 쇠 보호막이 생겨요.", always: true },
+  imagnet: { name: "자석 코", kind: "auto", who: "iron", cd: 5, d: 1.3, info: "둘레의 적을 코앞으로 끌어당기며 다치게 해요. 떨어진 조각도 끌려와요." },
+  // 메아리
+  elure: { name: "거짓 목소리", kind: "hand", who: "echo", cd: 9, d: 4.4, info: "앞쪽에 가짜 모습을 세워 목소리로 적을 불러 모은 뒤 터뜨려요." },
+  epounce: { name: "산그늘 습격", kind: "hand", who: "echo", cd: 5, d: 5.1, info: "적에게 뛰어들어 발톱으로 세 번 할퀴어요." },
+  efog: { name: "산안개", kind: "auto", who: "echo", cd: 6, d: .36, info: "안개를 깔아 적을 느리게 하고 다치게 해요. 안에서 길을 잃고 홀리기도 해요." },
+  eecho: { name: "되울림", kind: "auto", who: "echo", cd: 0, d: .4, info: "공격한 자리가 한 박자 뒤에 메아리쳐 한 번 더 때려요.", always: true },
+  // 퇴마사
+  tseal: { name: "봉인 부적", kind: "hand", who: "exor", cd: 7, d: 3.4, n: 5, info: "부적을 부채처럼 던져 맞은 적을 묶고, 잠시 뒤 터뜨려요." },
+  tward: { name: "사방 결계", kind: "hand", who: "exor", cd: 12, d: .5, info: "부적으로 결계를 쳐요. 5초 동안 적의 총알을 지우고, 안에서는 40% 덜 아파요." },
+  tfly: { name: "날아드는 부적", kind: "auto", who: "exor", cd: 3, d: .8, n: 2, info: "부적이 떠올라 적을 쫓아가 붙어요." },
+  tburn: { name: "불 부적", kind: "auto", who: "exor", cd: 5, d: 1.6, n: 1, info: "적의 발밑에 부적을 깔아 불기둥을 일으켜요." },
+  // 광대
+  bwarp: { name: "깜짝 상자", kind: "hand", who: "clown", cd: 2.5, d: 2.2, info: "발밑에 상자를 놓고, 다시 누르면 그 상자로 뿅 옮겨 가요. 떠난 자리와 닿은 자리가 터지고, 떠난 자리에 상자가 남아요." },
+  brocket: { name: "폭죽", kind: "hand", who: "clown", cd: 8, d: 8, info: "커다란 폭죽을 쏘아 넓은 곳을 아주 아프게 터뜨려요." },
+  bballoon: { name: "풍선 폭탄", kind: "auto", who: "clown", cd: 4.5, d: 1.7, n: 1, info: "풍선이 둥실둥실 적을 쫓아가 뻥 터져요." },
+  bjuggle: { name: "저글링", kind: "auto", who: "clown", cd: 0, d: .6, n: 2, info: "공들이 머리 위로 오르내리며 닿는 적을 때려요.", always: true },
 };
 for (const id in SKILLS) SKILLS[id].id = id;
 const MAX_LV = 5, AUTO_MAX = 6, HAND_MAX = 3;
@@ -201,6 +256,11 @@ const COMBOS = [
   { id: "evo-zombie", evo: true, who: "zombie", need: ["zburst", "zraise", "zplague"] },
   { id: "evo-dokkaebi", evo: true, who: "dokkaebi", need: ["gclub", "gfire", "ghat"] },
   { id: "evo-gumiho", evo: true, who: "gumiho", need: ["xcharm", "xfire", "xpearl"] },
+  { id: "evo-necro", evo: true, who: "necro", need: ["nraise", "nsoul", "ncurse"] },
+  { id: "evo-iron", evo: true, who: "iron", need: ["itusk", "iskin", "imagnet"] },
+  { id: "evo-echo", evo: true, who: "echo", need: ["elure", "efog", "eecho"] },
+  { id: "evo-exor", evo: true, who: "exor", need: ["tseal", "tfly", "tburn"] },
+  { id: "evo-clown", evo: true, who: "clown", need: ["bwarp", "brocket", "bballoon"] },
   // 캐릭터마다 하나씩 더
   { id: "march", name: "철벽 진군", who: "knight", need: ["kshield", "thornmail", "barrier"], info: "방패 돌격이 끝나는 곳에서 큰 충격파가 터지고, 돌격할 때마다 보호막이 생겨요." },
   { id: "hunting", name: "사냥터", who: "archer", need: ["atrap", "poisonfog", "arain"], info: "덫이 밟히면 독 안개와 화살비가 함께 터져요." },
@@ -214,10 +274,36 @@ const COMBOS = [
   { id: "graveyard", name: "묘지의 밤", who: "zombie", need: ["zraise", "zhand", "shadow"], info: "불러낸 좀비가 둘 늘고, 쓰러진 적이 30% 확률로 내 좀비가 돼요." },
   { id: "feast", name: "도깨비 잔치", who: "dokkaebi", need: ["gwrestle", "starfall", "minibomb"], info: "대박 확률이 두 배가 되고, 대박이 나면 금덩이가 떨어져 둘레를 때려요." },
   { id: "moonfox", name: "달빛 여우", who: "gumiho", need: ["xrain", "thunderorb", "slowtime"], info: "여우비가 두 배로 오래 오고, 빗방울마다 번개가 튀어요." },
+  { id: "bonepath", name: "죽음의 행진", who: "necro", need: ["nbone", "poisonfog", "shadow"], info: "뼈 창이 지나간 자리마다 독 안개가 피어나요." },
+  { id: "forge", name: "대장간의 불", who: "iron", need: ["ispike", "firepillar", "thornmail"], info: "쇠못이 벌겋게 달아올라, 맞은 적이 불타요." },
+  { id: "mountainnight", name: "산그늘의 밤", who: "echo", need: ["epounce", "shadow", "windblade"], info: "산그늘 습격을 하면 그림자 범 셋이 나타나 함께 할퀴어요." },
+  { id: "thunderpaper", name: "벼락 부적", who: "exor", need: ["tburn", "thunderorb", "guide"], info: "불 부적이 터질 때마다 하늘에서 벼락이 떨어져요." },
+  { id: "fireworks", name: "불꽃놀이", who: "clown", need: ["brocket", "firepillar", "starfall"], info: "폭죽을 쏘면 작은 폭죽 셋이 뒤따라 날아가요." },
 ];
 for (const c of COMBOS) if (c.evo) { c.name = CHARS[c.who].evo + " 진화"; c.info = CHARS[c.who].evoInfo; }
 const comboOf = (id) => COMBOS.find((c) => c.id === id);
 const combosFor = (who) => COMBOS.filter((c) => !c.who || c.who === who);
 const evoOf = (who) => COMBOS.find((c) => c.evo && c.who === who);
+
+// ---- 궁극기 ---- 진화한 다음 조건(goal)을 채우면 열린다. per: 몇 번에 하나씩 세는지, unit: 모으는 것, need: 조건, cd: 다시 쓰는 시간, heal: 준 피해에서 되찾는 몫
+const ULTS = {
+  knight: { name: "빛이여, 길을 열어라!", goal: 12, unit: "방패", need: "방패로 공격을 12번 막기", cd: 45, heal: .1, info: "하늘에서 거대한 빛의 검들이 쏟아지고, 튼튼한 보호막이 생겨요." },
+  archer: { name: "내 화살은 빗나가지 않아!", goal: 25, unit: "명중", need: "멀리 있는 적 25마리 쓰러뜨리기", cd: 45, heal: .08, info: "화면 가득 빛의 화살비가 내려 모든 적을 꿰뚫어요." },
+  mage: { name: "별들이여, 내게로 쏟아져라!", goal: 40, unit: "마력", need: "수동 스킬 40번 쓰기", cd: 42, heal: .08, info: "커다란 운석이 줄지어 떨어지고, 수동 스킬이 바로 다시 채워져요." },
+  assassin: { name: "눈 깜짝할 사이에 끝내 주지.", goal: 25, unit: "급소", need: "치명타로 25마리 쓰러뜨리기", cd: 42, heal: .12, info: "모습을 감추고 둘레의 적을 차례로 베어 넘겨요." },
+  chain: { name: "네 이름은 이미 명부에 있다.", goal: 40, unit: "영혼", need: "영혼 40개 거두기", cd: 45, heal: .14, info: "사슬이 모든 적을 묶어 끌어오고, 약해진 적은 그대로 데려가요." },
+  werewolf: { name: "오늘 밤, 달을 삼키겠다!", goal: 20, unit: "사냥", need: "4초 안에 이어서 쓰러뜨리기 20번", cd: 45, heal: .1, info: "붉은 달이 뜨고, 9초 동안 훨씬 빠르게 공격하며 때릴 때마다 체력이 차요." },
+  vampire: { name: "오늘 밤은 피의 만찬이다!", goal: 800, unit: "피", need: "공격과 피 웅덩이로 피 800만큼 마시기", cd: 45, heal: .25, info: "박쥐 떼가 모든 적의 피를 빨아 와요. 체력이 아주 많이 차요." },
+  sandman: { name: "내 무덤 앞에 무릎 꿇어라!", goal: 150, unit: "모래", need: "모래 갑옷으로 피해 150 막기", cd: 45, heal: .1, info: "온 땅이 모래 늪이 되고, 거대한 모래 주먹이 하늘에서 내리쳐요." },
+  franken: { name: "살아 있다! 나는 살아 있다!", goal: 300, unit: "번개", need: "번개로 적을 300번 지지기", cd: 45, heal: .1, info: "하늘의 벼락을 끌어와 모든 적을 지지고, 10초 동안 번개 충전이 돼요." },
+  zombie: { name: "모두 나와 하나가 되어라...", goal: 30, unit: "역병", need: "병에 걸린 적 30마리 쓰러뜨리기", cd: 45, heal: .12, info: "역병의 파도가 퍼지고, 땅에서 좀비 여섯이 일어나요." },
+  dokkaebi: { name: "올려다볼수록 나는 커진다!", goal: 40, unit: "어둠", need: "어둠을 먹고 40%까지 커지기", cd: 45, heal: .1, info: "7초 동안 거인이 되어, 쿵쿵 밟을 때마다 땅이 뒤집혀요. 움찔하지 않아요." },
+  gumiho: { name: "아홉 꼬리의 달빛을 보여 줄게.", goal: 36, per: 4, unit: "꼬리", need: "적 네 마리마다 꼬리 하나씩, 아홉 개 모으기", cd: 40, heal: .22, info: "아홉 꼬리의 여우불이 둘레의 적을 태우고, 준 피해만큼 체력을 많이 되찾아요." },
+  necro: { name: "죽음조차 내 허락이 필요하지.", goal: 30, unit: "영혼", need: "적의 영혼 30개 모으기", cd: 45, heal: .12, info: "커다란 해골이 적들을 삼키고, 해골 병사 여섯이 일어나요." },
+  iron: { name: "쇠를 다오, 몽땅 먹어 치우마!", goal: 10, unit: "철", need: "성에 나타난 철덩어리 10개 먹기", cd: 42, heal: .1, info: "하늘에서 쇳덩이가 쏟아지고, 8초 동안 받는 피해가 절반이 돼요." },
+  echo: { name: "거기... 누구 있어요?", goal: 20, unit: "목소리", need: "홀린 적 20마리 쓰러뜨리기", cd: 42, heal: .14, info: "짙은 안개가 깔리고, 겁에 질린 적들을 보이지 않는 발톱이 찢어요." },
+  exor: { name: "악귀야, 썩 물러가거라!", goal: 25, unit: "부적", need: "부적 석 장을 모아 25번 터뜨리기", cd: 42, heal: .12, info: "거대한 부적 진이 적을 모두 묶고, 적의 총알을 지운 뒤 벼락과 함께 터져요." },
+  clown: { name: "자, 서커스를 시작합시다!", goal: 60, unit: "상자", need: "랜덤 상자 60개 열기", cd: 60, heal: .12, info: "12초 동안 서커스 천막을 세워요. 다른 캐릭터들이 나와 자기 스킬을 뽐내고, 천막 안에서 스킬을 쓰면 묘기가 하나 더 나가요." },
+};
 
 const DIFFS = { easy: { name: "편하게", hurt: .6, hp: .85, info: "이야기와 구경을 즐기고 싶을 때" }, normal: { name: "보통", hurt: 1, hp: 1, info: "처음 하기에 알맞아요" }, hard: { name: "어렵게", hurt: 1.45, hp: 1.25, info: "액션 게임에 자신 있을 때" } };
